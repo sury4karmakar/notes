@@ -2,11 +2,7 @@ import "./styles.css";
 import { GameApplication } from "./game/GameApplication";
 import type { AudioHudElements } from "./game/audio/AudioSystem";
 import type { CombatHudElements } from "./game/combat/CombatSystem";
-import {
-  GAME_NAME,
-  getArenaMapDefinition,
-  type MatchConfiguration,
-} from "./game/config/gameConfig";
+import { GAME_NAME } from "./game/config/gameConfig";
 import type { MatchHudElements } from "./game/match/MatchManager";
 import type { WeaponHudElements } from "./game/weapon/WeaponSystem";
 import type { SettingsHudElements } from "./game/settings/SettingsManager";
@@ -68,12 +64,9 @@ const matchHud: MatchHudElements = {
   finalPlayerScore: requireElement<HTMLElement>("#match-final-player-score"),
   finalBotScore: requireElement<HTMLElement>("#match-final-bot-score"),
   actionButton: requireElement<HTMLButtonElement>("#match-action-button"),
+  returnToLobbyButton: requireElement<HTMLButtonElement>("#return-to-lobby-button"),
   difficulty: requireElement<HTMLElement>("#match-difficulty"),
-  difficultySelect: requireElement<HTMLSelectElement>("#match-difficulty-select"),
   map: requireElement<HTMLElement>("#match-map"),
-  mapSelect: requireElement<HTMLSelectElement>("#match-map-select"),
-  mapDescription: requireElement<HTMLElement>("#match-map-description"),
-  mapStatus: requireElement<HTMLElement>("#match-map-status"),
   loadingStatus: requireElement<HTMLElement>("#match-loading-status"),
   exitMapButton: requireElement<HTMLButtonElement>("#exit-map-button"),
   trainingNavigation: requireElement<HTMLElement>("#training-navigation"),
@@ -194,7 +187,7 @@ async function launchGame(): Promise<void> {
       settingsHud,
       {
         matchDurationMs: getDevelopmentMatchDurationMs(),
-        onMatchStartRequested: loadSelectedMatch,
+        onReturnToLobby: returnToLobby,
       },
     );
     await application.start();
@@ -229,29 +222,10 @@ async function loadLobbyActivity(request: LobbyActivityRequest): Promise<void> {
   await application.loadMatch(request.configuration, true);
 }
 
-async function loadSelectedMatch(configuration: MatchConfiguration): Promise<void> {
-  if (!application) {
-    throw new Error("The game is not ready to load a new match.");
-  }
-
-  const selectedMap = getArenaMapDefinition(configuration.selectedMapId);
-  setStatus(
-    "loading",
-    `Loading ${selectedMap.displayName}`,
-    "Resetting the match and loading the selected arena…",
-  );
-
-  try {
-    await application.loadMatch(configuration, true);
-    setStatus("ready", "Ready", `${selectedMap.displayName} is ready.`);
-  } catch (error) {
-    setStatus(
-      "error",
-      "Unable to load the selected map",
-      `${describeError(error)} Retry will reload ${selectedMap.displayName}.`,
-    );
-    throw error;
-  }
+function returnToLobby(): void {
+  application?.disposeSceneResources();
+  lobby?.show();
+  setStatus("ready", "Ready", "Choose your next activity.");
 }
 
 retryButton.addEventListener("click", () => {

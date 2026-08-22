@@ -49,6 +49,7 @@ export interface BotControlPort extends Enableable {
 
 export interface MatchControlPort extends Disposable {
   startMatch(): void;
+  restartMatch(): void;
 }
 
 export interface MatchCombatPort {

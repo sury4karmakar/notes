@@ -8,7 +8,7 @@ import {
 } from "./config/gameConfig";
 import type {
   MatchHudElements,
-  MatchStartRequestHandler,
+  ReturnToLobbyHandler,
 } from "./match/MatchManager";
 import type { WeaponHudElements } from "./weapon/WeaponSystem";
 import {
@@ -19,7 +19,7 @@ import {
 
 export interface GameApplicationOptions {
   readonly matchDurationMs?: number;
-  readonly onMatchStartRequested?: MatchStartRequestHandler;
+  readonly onReturnToLobby?: ReturnToLobbyHandler;
 }
 
 export class GameApplication {
@@ -42,11 +42,11 @@ export class GameApplication {
     options: GameApplicationOptions = {},
   ) {
     this.matchDurationMs = options.matchDurationMs;
-    this.onMatchStartRequested = options.onMatchStartRequested;
+    this.onReturnToLobby = options.onReturnToLobby;
   }
 
   private readonly matchDurationMs: number | undefined;
-  private readonly onMatchStartRequested: MatchStartRequestHandler | undefined;
+  private readonly onReturnToLobby: ReturnToLobbyHandler | undefined;
 
   public async start(): Promise<void> {
     if (this.engine) {
@@ -108,7 +108,7 @@ export class GameApplication {
         this.audioHud,
         this.matchDurationMs,
         matchConfiguration,
-        this.onMatchStartRequested,
+        this.onReturnToLobby,
       );
       // Register resources before waiting so a readiness failure follows the
       // same complete disposal path as any later scene replacement.
@@ -145,7 +145,8 @@ export class GameApplication {
     this.engine = null;
   }
 
-  private disposeSceneResources(): void {
+  /** Returns to an application-level screen without destroying the engine or preferences. */
+  public disposeSceneResources(): void {
     this.settingsManager?.unbindRuntime();
     this.runtime?.dispose();
     this.runtime = null;

@@ -1,14 +1,9 @@
 import type { Observer } from "@babylonjs/core/Misc/observable.js";
 import type { Scene } from "@babylonjs/core/scene.js";
-import { getMapRegistryEntry } from "../arena/mapRegistry";
 import type { TrainingGroundSectionId } from "../arena/trainingGround/sections/trainingGroundSectionTypes";
 import {
-  ARENA_MAPS,
   getArenaMapDefinition,
   getBotDifficultyDefinition,
-  isArenaMapAvailable,
-  isArenaMapId,
-  isBotDifficultyId,
   type ArenaMapId,
   type BotDifficultyId,
   type MatchConfiguration,
@@ -27,15 +22,12 @@ const FIVE_MINUTES_MS = 5 * 60 * 1_000;
 export type MatchState = "waiting" | "playing" | "finished";
 type MatchResult = "player-win" | "bot-win" | "draw";
 
-export type MatchStartRequestHandler = (
-  configuration: MatchConfiguration,
-) => Promise<void> | void;
-
 export type TrainingSectionRequestHandler = (
   sectionId: TrainingGroundSectionId,
 ) => Promise<void> | void;
 
 export type TrainingHubRequestHandler = () => void;
+export type ReturnToLobbyHandler = () => void;
 
 export interface MatchHudElements {
   readonly state: HTMLElement;
@@ -50,14 +42,9 @@ export interface MatchHudElements {
   readonly finalPlayerScore: HTMLElement;
   readonly finalBotScore: HTMLElement;
   readonly actionButton: HTMLButtonElement;
+  readonly returnToLobbyButton: HTMLButtonElement;
   readonly difficulty: HTMLElement;
-  /** Dormant while the difficulty dropdown is commented out in index.html. */
-  readonly difficultySelect?: HTMLSelectElement;
   readonly map: HTMLElement;
-  /** Dormant while the map dropdown is commented out in index.html. */
-  readonly mapSelect?: HTMLSelectElement;
-  readonly mapDescription?: HTMLElement;
-  readonly mapStatus?: HTMLElement;
   readonly loadingStatus: HTMLElement;
   readonly exitMapButton: HTMLButtonElement;
   readonly trainingNavigation: HTMLElement;
@@ -81,7 +68,6 @@ export class MatchManager {
   private displayedSecond = -1;
   private selectedDifficultyId: BotDifficultyId;
   private selectedMapId: ArenaMapId;
-  private isLoadingMap = false;
   private isLoadingTrainingSection = false;
   private isDisposed = false;
 
@@ -98,11 +84,11 @@ export class MatchManager {
       selectedMapId: "training-ground",
       botDifficultyId: "normal",
     },
-    private readonly onMatchStartRequested?: MatchStartRequestHandler,
     private readonly botEnabled = true,
     private readonly hasMatchTimer = true,
     private readonly onTrainingSectionRequested?: TrainingSectionRequestHandler,
     private readonly onTrainingHubRequested?: TrainingHubRequestHandler,
+    private readonly onReturnToLobby?: ReturnToLobbyHandler,
   ) {
     if (!Number.isFinite(matchDurationMs) || matchDurationMs <= 0) {
       throw new Error("Match duration must be a positive number.");
@@ -111,13 +97,8 @@ export class MatchManager {
     this.remainingMs = matchDurationMs;
     this.selectedDifficultyId = initialConfiguration.botDifficultyId;
     this.selectedMapId = initialConfiguration.selectedMapId;
-    this.populateMapSelector();
     this.hud.actionButton.addEventListener("click", this.handleAction);
-    this.hud.difficultySelect?.addEventListener(
-      "change",
-      this.handleDifficultyChange,
-    );
-    this.hud.mapSelect?.addEventListener("change", this.handleMapChange);
+    this.hud.returnToLobbyButton.addEventListener("click", this.handleReturnToLobby);
     this.hud.exitMapButton.addEventListener("click", this.handleExitMap);
     this.hud.shootingRangeButton.addEventListener("click", this.handleShootingRange);
     this.hud.movementTrainingButton.addEventListener("click", this.handleMovementTraining);
@@ -132,11 +113,7 @@ export class MatchManager {
     this.isDisposed = true;
     this.scene.onAfterAnimationsObservable.remove(this.updateObserver);
     this.hud.actionButton.removeEventListener("click", this.handleAction);
-    this.hud.difficultySelect?.removeEventListener(
-      "change",
-      this.handleDifficultyChange,
-    );
-    this.hud.mapSelect?.removeEventListener("change", this.handleMapChange);
+    this.hud.returnToLobbyButton.removeEventListener("click", this.handleReturnToLobby);
     this.hud.exitMapButton.removeEventListener("click", this.handleExitMap);
     this.hud.shootingRangeButton.removeEventListener("click", this.handleShootingRange);
     this.hud.movementTrainingButton.removeEventListener("click", this.handleMovementTraining);
@@ -172,10 +149,23 @@ export class MatchManager {
   }
 
   public startMatch(): void {
-    if (this.matchState !== "waiting" || this.isLoadingMap) {
+    if (this.matchState !== "waiting") {
       return;
     }
 
+    this.beginMatch();
+  }
+
+  /** Restarts an already loaded match without rebuilding its scene. */
+  public restartMatch(): void {
+    if (this.matchState !== "finished" || !this.hasMatchTimer) {
+      return;
+    }
+
+    this.beginMatch();
+  }
+
+  private beginMatch(): void {
     const now = performance.now();
     this.matchState = "playing";
     this.playerKills = 0;
@@ -198,31 +188,35 @@ export class MatchManager {
     this.hud.state.dataset.state = "playing";
     this.hud.overlay.dataset.state = "playing";
     this.hud.overlay.setAttribute("aria-busy", "false");
-    if (this.hud.difficultySelect) this.hud.difficultySelect.disabled = true;
-    if (this.hud.mapSelect) this.hud.mapSelect.disabled = true;
     this.hud.loadingStatus.hidden = true;
-    this.hud.exitMapButton.hidden = this.hasMatchTimer;
+    this.hud.exitMapButton.hidden = false;
     this.hud.exitMapButton.textContent = this.hasMatchTimer ? "Exit Map" : "Exit Training Ground";
     this.hud.trainingNavigation.hidden = this.hasMatchTimer;
     this.hud.returnToHubButton.hidden = true;
+    this.hud.returnToLobbyButton.hidden = true;
     this.setTrainingNavigationState("ready");
   }
 
   private readonly handleAction = (): void => {
     if (this.matchState === "finished") {
-      this.enterWaitingState();
+      this.restartMatch();
       return;
     }
 
     if (this.matchState === "waiting") {
-      void this.requestMatchStart();
+      this.startMatch();
     }
   };
 
   private readonly handleExitMap = (): void => {
-    if (this.matchState === "playing") {
-      this.enterWaitingState();
-    }
+    if (this.matchState !== "playing") return;
+    this.setGameplayEnabled(false);
+    this.onReturnToLobby?.();
+  };
+
+  private readonly handleReturnToLobby = (): void => {
+    if (this.matchState !== "finished") return;
+    this.onReturnToLobby?.();
   };
 
   private readonly handleShootingRange = (): void => {
@@ -240,44 +234,6 @@ export class MatchManager {
 
     this.onTrainingHubRequested?.();
     this.reportTrainingHubReturned();
-  };
-
-  private readonly handleDifficultyChange = (): void => {
-    const difficultySelect = this.hud.difficultySelect;
-    const difficultyId = difficultySelect?.value;
-
-    if (!difficultySelect || !difficultyId || !isBotDifficultyId(difficultyId) || this.matchState === "playing") {
-      if (difficultySelect) {
-        difficultySelect.value = this.selectedDifficultyId;
-      }
-      return;
-    }
-
-    this.selectedDifficultyId = difficultyId;
-    this.botAI.setDifficulty(difficultyId);
-    this.updateSelectionHud();
-  };
-
-  private readonly handleMapChange = (): void => {
-    const mapSelect = this.hud.mapSelect;
-    const mapId = mapSelect?.value;
-
-    if (
-      !mapSelect ||
-      !mapId ||
-      !isArenaMapId(mapId) ||
-      !this.isSelectableMap(mapId) ||
-      this.matchState !== "waiting" ||
-      this.isLoadingMap
-    ) {
-      if (mapSelect) {
-        mapSelect.value = this.selectedMapId;
-      }
-      return;
-    }
-
-    this.selectedMapId = mapId;
-    this.updateSelectionHud();
   };
 
   private enterWaitingState(): void {
@@ -300,6 +256,7 @@ export class MatchManager {
     this.hud.exitMapButton.textContent = this.hasMatchTimer ? "Exit Map" : "Exit Training Ground";
     this.hud.trainingNavigation.hidden = true;
     this.hud.returnToHubButton.hidden = true;
+    this.hud.returnToLobbyButton.hidden = true;
     this.hud.scorePanel.hidden = !this.botEnabled;
     // Team matches reveal only the player's own health; the opposing team's
     // individual health must not be exposed through the HUD.
@@ -320,10 +277,7 @@ export class MatchManager {
       ? "Start Match"
       : "Enter Training Ground";
     this.hud.actionButton.disabled = false;
-    if (this.hud.difficultySelect) this.hud.difficultySelect.disabled = false;
-    if (this.hud.mapSelect) this.hud.mapSelect.disabled = false;
     this.hud.loadingStatus.hidden = true;
-    this.isLoadingMap = false;
     this.isLoadingTrainingSection = false;
     delete this.hud.overlay.dataset.result;
     this.updateSelectionHud();
@@ -364,8 +318,8 @@ export class MatchManager {
     this.hud.finalScore.hidden = false;
     this.hud.actionButton.textContent = "Play Again";
     this.hud.actionButton.disabled = false;
-    if (this.hud.difficultySelect) this.hud.difficultySelect.disabled = false;
-    if (this.hud.mapSelect) this.hud.mapSelect.disabled = false;
+    this.hud.returnToLobbyButton.hidden = false;
+    this.hud.exitMapButton.hidden = true;
   }
 
   private setGameplayEnabled(enabled: boolean): void {
@@ -424,85 +378,6 @@ export class MatchManager {
   private updateScoreHud(): void {
     this.hud.playerScore.textContent = String(this.playerKills);
     this.hud.botScore.textContent = String(this.botKills);
-  }
-
-  private isSelectableMap(mapId: ArenaMapId): boolean {
-    const entry = getMapRegistryEntry(mapId);
-    return isArenaMapAvailable(mapId) && entry.load !== undefined;
-  }
-
-  /** Restores selector options whenever those optional controls are enabled. */
-  private populateMapSelector(): void {
-    const mapSelect = this.hud.mapSelect;
-
-    if (!mapSelect) {
-      return;
-    }
-
-    mapSelect.replaceChildren();
-    for (const map of ARENA_MAPS) {
-      const registryEntry = getMapRegistryEntry(map.id);
-      const available = isArenaMapAvailable(map.id) && registryEntry.load !== undefined;
-      const option = document.createElement("option");
-      option.value = map.id;
-      option.textContent = available ? map.displayName : `${map.displayName} (Unavailable)`;
-      option.disabled = !available;
-      mapSelect.append(option);
-    }
-  }
-
-  private async requestMatchStart(): Promise<void> {
-    if (this.isLoadingMap || this.matchState !== "waiting") {
-      return;
-    }
-
-    if (!this.isSelectableMap(this.selectedMapId)) {
-      this.hud.message.textContent = "That map is unavailable in this build. Choose another battlefield.";
-      return;
-    }
-
-    if (!this.onMatchStartRequested) {
-      this.startMatch();
-      return;
-    }
-
-    const selectedMap = getArenaMapDefinition(this.selectedMapId);
-    this.isLoadingMap = true;
-    if (this.hud.difficultySelect) this.hud.difficultySelect.disabled = true;
-    if (this.hud.mapSelect) this.hud.mapSelect.disabled = true;
-    this.hud.actionButton.disabled = true;
-    this.hud.actionButton.textContent = "Loading…";
-    this.hud.overlay.dataset.state = "loading";
-    this.hud.overlay.setAttribute("aria-busy", "true");
-    this.hud.loadingStatus.hidden = false;
-    this.hud.loadingStatus.textContent = `Loading ${selectedMap.displayName}. Please wait.`;
-    this.hud.eyebrow.textContent = "Loading battlefield";
-    this.hud.title.textContent = `Preparing ${selectedMap.displayName}`;
-    this.hud.message.textContent = "Loading the selected arena and resetting the match.";
-
-    try {
-      await this.onMatchStartRequested({
-        selectedMapId: this.selectedMapId,
-        botDifficultyId: this.selectedDifficultyId,
-      });
-    } catch (error) {
-      if (this.isDisposed) {
-        return;
-      }
-
-      this.isLoadingMap = false;
-      if (this.hud.difficultySelect) this.hud.difficultySelect.disabled = false;
-      if (this.hud.mapSelect) this.hud.mapSelect.disabled = false;
-      this.hud.actionButton.disabled = false;
-      this.hud.actionButton.textContent = "Try Again";
-      this.hud.overlay.dataset.state = "waiting";
-      this.hud.overlay.setAttribute("aria-busy", "false");
-      this.hud.loadingStatus.hidden = true;
-      this.hud.title.textContent = "Unable to load the battlefield";
-      this.hud.message.textContent = error instanceof Error
-        ? error.message
-        : "The selected map could not be loaded. Please try again.";
-    }
   }
 
   private async requestTrainingSection(sectionId: TrainingGroundSectionId): Promise<void> {
@@ -570,20 +445,8 @@ export class MatchManager {
     const map = getArenaMapDefinition(this.selectedMapId);
     this.hud.difficulty.textContent = difficulty.displayName;
     this.hud.difficulty.dataset.difficulty = difficulty.id;
-    if (this.hud.difficultySelect) {
-      this.hud.difficultySelect.value = difficulty.id;
-    }
     this.hud.map.textContent = map.displayName;
     this.hud.map.dataset.map = map.id;
-    if (this.hud.mapSelect) {
-      this.hud.mapSelect.value = map.id;
-    }
-    if (this.hud.mapDescription) {
-      this.hud.mapDescription.textContent = map.description;
-    }
-    if (this.hud.mapStatus) {
-      this.hud.mapStatus.textContent = `${map.displayName} selected. ${map.description}`;
-    }
   }
 
   private updateTimerHud(force = false): void {

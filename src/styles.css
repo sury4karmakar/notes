@@ -1464,6 +1464,33 @@ kbd {
   cursor: pointer;
 }
 
+.match-return-button {
+  min-width: 150px;
+  margin-left: 8px;
+  padding: 11px 18px;
+  border: 1px solid rgb(177 210 235 / 44%);
+  border-radius: 9px;
+  color: #d9eaf5;
+  background: rgb(5 13 21 / 76%);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.match-return-button:hover {
+  border-color: #fff;
+  color: #fff;
+}
+
+.match-return-button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.match-return-button[hidden] {
+  display: none;
+}
+
 .match-footnote {
   margin: 13px 0 0;
   color: #64798a;

@@ -25,7 +25,7 @@ import type {
 import {
   MatchManager,
   type MatchHudElements,
-  type MatchStartRequestHandler,
+  type ReturnToLobbyHandler,
 } from "./match/MatchManager";
 import { PlayerController } from "./player/PlayerController";
 import { WeaponSystem, type WeaponHudElements } from "./weapon/WeaponSystem";
@@ -48,7 +48,7 @@ export async function createScene(
   audioHud: AudioHudElements,
   matchDurationMs?: number,
   matchConfiguration: MatchConfiguration = DEFAULT_MATCH_CONFIGURATION,
-  onMatchStartRequested?: MatchStartRequestHandler,
+  onReturnToLobby?: ReturnToLobbyHandler,
 ): Promise<SceneBuildResult> {
   const selectedMap = getArenaMapDefinition(matchConfiguration.selectedMapId);
 
@@ -182,13 +182,13 @@ export async function createScene(
       matchHud,
       matchDurationMs,
       matchConfiguration,
-      onMatchStartRequested,
       selectedMap.hasBot,
       selectedMap.hasMatchTimer,
       trainingSections
         ? (sectionId) => trainingSections?.activate(sectionId)
         : undefined,
       trainingSections ? () => trainingSections?.returnToHub() : undefined,
+      onReturnToLobby,
     );
 
     const runtime: SceneBuildResult = {

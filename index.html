@@ -208,22 +208,6 @@
             Score more eliminations than the bot before the clock reaches zero.
           </p>
 
-          <label class="difficulty-select start-only" for="match-difficulty-select">
-            <span>Bot difficulty</span>
-            <select id="match-difficulty-select" name="match-difficulty">
-              <option value="easy">Easy</option>
-              <option value="normal" selected>Normal</option>
-              <option value="hard">Hard</option>
-            </select>
-          </label>
-
-          <label class="map-select start-only" for="match-map-select">
-            <span>Battlefield</span>
-            <select id="match-map-select" name="match-map" aria-describedby="match-map-description match-map-status"></select>
-            <span id="match-map-description" class="map-description">Loading map details…</span>
-            <span id="match-map-status" class="visually-hidden" role="status" aria-live="polite"></span>
-          </label>
-
           <section id="match-final-score" class="final-score" aria-label="Final score" hidden>
             <div class="final-score-side player-final-score">
               <span>Blue</span>
@@ -241,7 +225,9 @@
           <button id="match-action-button" class="match-action-button" type="button">
             Start Match
           </button>
-          <p class="match-footnote start-only">Click Start Match, then click the arena to capture the mouse.</p>
+          <button id="return-to-lobby-button" class="match-return-button" type="button" hidden>
+            Return to Lobby
+          </button>
         </div>
       </section>
 
