@@ -64,6 +64,9 @@ export class GameApplication {
     );
 
     try {
+      this.settingsManager = new SettingsManager(this.settingsHud, {
+        applyGraphicsQuality: this.applyGraphicsQuality,
+      });
       this.engine.runRenderLoop(() => this.runtime?.scene.render());
       this.isRenderLoopRunning = true;
       window.addEventListener("resize", this.handleResize);
@@ -71,6 +74,13 @@ export class GameApplication {
       this.dispose();
       throw error;
     }
+  }
+
+  public get settings(): SettingsManager {
+    if (!this.settingsManager) {
+      throw new Error("The game settings are unavailable before the application starts.");
+    }
+    return this.settingsManager;
   }
 
   /**
@@ -105,12 +115,11 @@ export class GameApplication {
       this.runtime = gameScene;
       await gameScene.scene.whenReadyAsync();
 
-      this.settingsManager = new SettingsManager(
-        this.settingsHud,
+      this.settingsManager?.bindRuntime(
         gameScene.playerSettings,
         gameScene.audioSettings,
-        { applyGraphicsQuality: this.applyGraphicsQuality },
       );
+      this.settingsManager?.applyCurrentGraphicsQuality();
       if (startImmediately) {
         gameScene.match.startMatch();
       }
@@ -130,14 +139,15 @@ export class GameApplication {
       this.isRenderLoopRunning = false;
     }
     this.disposeSceneResources();
+    this.settingsManager?.dispose();
+    this.settingsManager = null;
     this.engine?.dispose();
     this.engine = null;
   }
 
   private disposeSceneResources(): void {
-    this.settingsManager?.dispose();
+    this.settingsManager?.unbindRuntime();
     this.runtime?.dispose();
-    this.settingsManager = null;
     this.runtime = null;
   }
 

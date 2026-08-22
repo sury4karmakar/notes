@@ -101,18 +101,69 @@
       </p>
 
       <section id="lobby" class="lobby" data-state="home" aria-live="polite" aria-busy="false">
+        <video class="lobby-background-video" autoplay muted loop playsinline aria-hidden="true">
+          <source src="./src/assets/lobby-background.mp4" type="video/mp4" />
+        </video>
+        <div class="lobby-background-scrim" aria-hidden="true"></div>
         <div class="lobby-card">
           <section id="lobby-home" class="lobby-home" aria-label="Main lobby">
-            <p class="eyebrow" data-game-name>Open FPS</p>
-            <h1>Choose your next operation</h1>
-            <p class="lobby-message">Train your movement, configure your game, or lead Blue Team into Foundry.</p>
+            <button id="lobby-settings" class="lobby-settings-button" type="button" aria-label="Open settings">
+              <span aria-hidden="true">⚙</span>
+              <span>Settings</span>
+            </button>
+            <span class="lobby-wordmark">OPEN FPS</span>
             <div class="lobby-actions" aria-label="Lobby actions">
-              <button id="lobby-start-match" class="lobby-action lobby-action-primary" type="button">Start Match</button>
+              <button id="lobby-start-match" class="lobby-action lobby-action-primary" type="button">Start 3v3 Match</button>
               <button id="lobby-start-training" class="lobby-action" type="button">Start Training</button>
-              <button id="lobby-settings" class="lobby-action" type="button">Settings</button>
-              <button id="lobby-controls" class="lobby-action" type="button">Controls</button>
             </div>
-            <p class="lobby-footnote">No battlefield is loaded until you choose an activity.</p>
+          </section>
+
+          <section id="lobby-settings-panel" class="settings-panel lobby-settings" aria-label="Game settings" hidden>
+            <p class="eyebrow">Preferences</p>
+            <h2>Settings</h2>
+            <div class="lobby-settings-columns">
+              <div class="lobby-preferences-column">
+                <h3>Preferences</h3>
+                <label class="settings-row" for="mouse-sensitivity">
+                  <span>Mouse sensitivity <output id="mouse-sensitivity-value" for="mouse-sensitivity">1.00×</output></span>
+                  <input id="mouse-sensitivity" type="range" min="0.35" max="2" step="0.05" value="1" />
+                </label>
+                <label class="settings-row" for="audio-volume">
+                  <span>Master volume <output id="audio-volume-value" for="audio-volume">100%</output></span>
+                  <input id="audio-volume" type="range" min="0" max="100" step="1" value="100" />
+                </label>
+                <div class="settings-row settings-toggle-row">
+                  <span>Audio output</span>
+                  <button id="settings-mute-button" type="button" aria-pressed="false">Mute</button>
+                </div>
+                <label class="settings-row" for="graphics-quality">
+                  <span>Graphics quality <output id="graphics-quality-value" for="graphics-quality">Balanced</output></span>
+                  <select id="graphics-quality" name="graphics-quality">
+                    <option value="performance">Performance</option>
+                    <option value="balanced" selected>Balanced</option>
+                    <option value="high">High</option>
+                  </select>
+                </label>
+                <p class="settings-note">Settings are saved in this browser. Performance lowers render resolution and disables shadows.</p>
+              </div>
+              <div class="lobby-controls-reference">
+                <h3>Controls</h3>
+                <div class="controls-grid">
+                  <div><span class="control-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move</span></div>
+                  <div><span class="control-keys"><kbd>Mouse</kbd></span><span>Aim</span></div>
+                  <div><span class="control-keys"><kbd>LMB</kbd></span><span>Fire</span></div>
+                  <div><span class="control-keys"><kbd>RMB</kbd></span><span>Aim down sights</span></div>
+                  <div><span class="control-keys"><kbd>Shift</kbd></span><span>Sprint</span></div>
+                  <div><span class="control-keys"><kbd>Space</kbd></span><span>Jump</span></div>
+                  <div><span class="control-keys"><kbd>R</kbd></span><span>Reload</span></div>
+                  <div><span class="control-keys"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span><span>Switch weapon</span></div>
+                  <div><span class="control-keys"><kbd>Wheel</kbd></span><span>Cycle weapon</span></div>
+                  <div><span class="control-keys"><kbd>Left Ctrl</kbd></span><span>Crouch</span></div>
+                  <div><span class="control-keys"><kbd>Esc</kbd></span><span>Unlock mouse</span></div>
+                </div>
+              </div>
+            </div>
+            <button id="lobby-settings-back" class="lobby-back-button" type="button">Back to Lobby</button>
           </section>
 
           <section id="lobby-match-setup" class="lobby-match-setup" aria-label="Competitive match setup" hidden>
@@ -172,48 +223,6 @@
             <span id="match-map-description" class="map-description">Loading map details…</span>
             <span id="match-map-status" class="visually-hidden" role="status" aria-live="polite"></span>
           </label>
-
-          <section class="settings-panel start-only" aria-label="Game settings">
-            <h3>Settings</h3>
-            <label class="settings-row" for="mouse-sensitivity">
-              <span>Mouse sensitivity <output id="mouse-sensitivity-value" for="mouse-sensitivity">1.00×</output></span>
-              <input id="mouse-sensitivity" type="range" min="0.35" max="2" step="0.05" value="1" />
-            </label>
-            <label class="settings-row" for="audio-volume">
-              <span>Master volume <output id="audio-volume-value" for="audio-volume">100%</output></span>
-              <input id="audio-volume" type="range" min="0" max="100" step="1" value="100" />
-            </label>
-            <div class="settings-row settings-toggle-row">
-              <span>Audio output</span>
-              <button id="settings-mute-button" type="button" aria-pressed="false">Mute</button>
-            </div>
-            <label class="settings-row" for="graphics-quality">
-              <span>Graphics quality <output id="graphics-quality-value" for="graphics-quality">Balanced</output></span>
-              <select id="graphics-quality" name="graphics-quality">
-                <option value="performance">Performance</option>
-                <option value="balanced" selected>Balanced</option>
-                <option value="high">High</option>
-              </select>
-            </label>
-            <p class="settings-note">Settings apply immediately. Performance lowers render resolution and disables shadows.</p>
-          </section>
-
-          <section class="controls-panel start-only" aria-label="Game controls">
-            <h3>Controls</h3>
-            <div class="controls-grid">
-              <div><span class="control-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move</span></div>
-              <div><span class="control-keys"><kbd>Mouse</kbd></span><span>Aim</span></div>
-              <div><span class="control-keys"><kbd>LMB</kbd></span><span>Fire</span></div>
-              <div><span class="control-keys"><kbd>RMB</kbd></span><span>Aim down sights</span></div>
-              <div><span class="control-keys"><kbd>Shift</kbd></span><span>Sprint</span></div>
-              <div><span class="control-keys"><kbd>Space</kbd></span><span>Jump</span></div>
-              <div><span class="control-keys"><kbd>R</kbd></span><span>Reload</span></div>
-              <div><span class="control-keys"><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></span><span>Switch weapon</span></div>
-              <div><span class="control-keys"><kbd>Wheel</kbd></span><span>Cycle weapon</span></div>
-              <div><span class="control-keys"><kbd>Left Ctrl</kbd></span><span>Crouch</span></div>
-              <div><span class="control-keys"><kbd>Esc</kbd></span><span>Unlock mouse</span></div>
-            </div>
-          </section>
 
           <section id="match-final-score" class="final-score" aria-label="Final score" hidden>
             <div class="final-score-side player-final-score">

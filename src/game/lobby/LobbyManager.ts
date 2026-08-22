@@ -16,7 +16,6 @@ export type LobbyState =
   | "home"
   | "match-setup"
   | "settings"
-  | "controls"
   | "loading"
   | "error";
 
@@ -24,6 +23,7 @@ export interface LobbyHudElements {
   readonly root: HTMLElement;
   readonly homePanel: HTMLElement;
   readonly matchSetupPanel: HTMLElement;
+  readonly settingsPanel: HTMLElement;
   readonly detailPanel: HTMLElement;
   readonly detailEyebrow: HTMLElement;
   readonly detailTitle: HTMLElement;
@@ -31,9 +31,9 @@ export interface LobbyHudElements {
   readonly startMatchButton: HTMLButtonElement;
   readonly startTrainingButton: HTMLButtonElement;
   readonly settingsButton: HTMLButtonElement;
-  readonly controlsButton: HTMLButtonElement;
   readonly backButton: HTMLButtonElement;
   readonly matchSetupBackButton: HTMLButtonElement;
+  readonly settingsBackButton: HTMLButtonElement;
   readonly matchMapSelect: HTMLSelectElement;
   readonly matchMapDescription: HTMLElement;
   readonly matchDifficultySelect: HTMLSelectElement;
@@ -48,6 +48,7 @@ export interface LobbyActivityRequest {
 
 export interface LobbyManagerOptions {
   readonly onActivityRequested: (request: LobbyActivityRequest) => Promise<void>;
+  readonly onCompetitiveConfigurationChanged: (configuration: MatchConfiguration) => void;
   readonly initialCompetitiveConfiguration?: MatchConfiguration;
 }
 
@@ -57,22 +58,7 @@ interface LobbyPanelCopy {
   readonly message: string;
 }
 
-const PANEL_COPY: Readonly<Record<Exclude<LobbyState, "home">, LobbyPanelCopy>> = {
-  "match-setup": {
-    eyebrow: "Competitive play",
-    title: "Match setup",
-    message: "Battlefield and difficulty selection will be connected in Lobby Module 1, Section 2.",
-  },
-  settings: {
-    eyebrow: "Preferences",
-    title: "Settings",
-    message: "Persistent game settings will move here in Lobby Module 1, Section 3.",
-  },
-  controls: {
-    eyebrow: "Player guide",
-    title: "Controls",
-    message: "The full control reference will move here in Lobby Module 1, Section 3.",
-  },
+const PANEL_COPY: Readonly<Record<"loading" | "error", LobbyPanelCopy>> = {
   loading: {
     eyebrow: "Loading",
     title: "Preparing activity",
@@ -103,10 +89,11 @@ export class LobbyManager implements Disposable {
     this.hud.startMatchButton.addEventListener("click", this.handleStartMatch);
     this.hud.startTrainingButton.addEventListener("click", this.handleStartTraining);
     this.hud.settingsButton.addEventListener("click", this.handleSettings);
-    this.hud.controlsButton.addEventListener("click", this.handleControls);
     this.hud.backButton.addEventListener("click", this.handleBack);
     this.hud.matchSetupBackButton.addEventListener("click", this.handleBack);
+    this.hud.settingsBackButton.addEventListener("click", this.handleBack);
     this.hud.matchMapSelect.addEventListener("change", this.handleMapChange);
+    this.hud.matchDifficultySelect.addEventListener("change", this.handleDifficultyChange);
     this.hud.startSelectedMatchButton.addEventListener("click", this.handleConfirmMatch);
     this.hud.retryButton.addEventListener("click", this.handleRetry);
     this.populateCompetitiveMaps();
@@ -117,10 +104,11 @@ export class LobbyManager implements Disposable {
     this.hud.startMatchButton.removeEventListener("click", this.handleStartMatch);
     this.hud.startTrainingButton.removeEventListener("click", this.handleStartTraining);
     this.hud.settingsButton.removeEventListener("click", this.handleSettings);
-    this.hud.controlsButton.removeEventListener("click", this.handleControls);
     this.hud.backButton.removeEventListener("click", this.handleBack);
     this.hud.matchSetupBackButton.removeEventListener("click", this.handleBack);
+    this.hud.settingsBackButton.removeEventListener("click", this.handleBack);
     this.hud.matchMapSelect.removeEventListener("change", this.handleMapChange);
+    this.hud.matchDifficultySelect.removeEventListener("change", this.handleDifficultyChange);
     this.hud.startSelectedMatchButton.removeEventListener("click", this.handleConfirmMatch);
     this.hud.retryButton.removeEventListener("click", this.handleRetry);
   }
@@ -143,7 +131,25 @@ export class LobbyManager implements Disposable {
   }
 
   private readonly handleStartMatch = (): void => {
-    this.setState("match-setup", this.hud.startMatchButton);
+    const selectedMapId = this.hud.matchMapSelect.value;
+    const botDifficultyId = this.hud.matchDifficultySelect.value;
+    if (
+      !isArenaMapId(selectedMapId)
+      || !isBotDifficultyId(botDifficultyId)
+      || !this.competitiveMaps.some((map) => map.id === selectedMapId)
+    ) {
+      this.showError({
+        title: "Match unavailable",
+        message: "The 3v3 battlefield is not currently available.",
+      });
+      return;
+    }
+
+    this.persistCompetitiveConfiguration();
+    void this.requestActivity({
+      kind: "match",
+      configuration: { selectedMapId, botDifficultyId },
+    }, this.hud.startMatchButton);
   };
 
   private readonly handleStartTraining = (): void => {
@@ -157,10 +163,6 @@ export class LobbyManager implements Disposable {
     this.setState("settings", this.hud.settingsButton);
   };
 
-  private readonly handleControls = (): void => {
-    this.setState("controls", this.hud.controlsButton);
-  };
-
   private readonly handleBack = (): void => {
     const focusTarget = this.lastHomeTrigger;
     this.setState("home");
@@ -169,6 +171,11 @@ export class LobbyManager implements Disposable {
 
   private readonly handleMapChange = (): void => {
     this.updateMapDescription();
+    this.persistCompetitiveConfiguration();
+  };
+
+  private readonly handleDifficultyChange = (): void => {
+    this.persistCompetitiveConfiguration();
   };
 
   private readonly handleConfirmMatch = (): void => {
@@ -185,6 +192,8 @@ export class LobbyManager implements Disposable {
       });
       return;
     }
+
+    this.persistCompetitiveConfiguration();
 
     void this.requestActivity({
       kind: "match",
@@ -237,7 +246,10 @@ export class LobbyManager implements Disposable {
     this.hud.root.setAttribute("aria-busy", String(this.state === "loading"));
     this.hud.homePanel.hidden = this.state !== "home";
     this.hud.matchSetupPanel.hidden = this.state !== "match-setup";
-    this.hud.detailPanel.hidden = this.state === "home";
+    this.hud.settingsPanel.hidden = this.state !== "settings";
+    this.hud.detailPanel.hidden = this.state === "home"
+      || this.state === "match-setup"
+      || this.state === "settings";
 
     if (this.state === "match-setup") {
       this.hud.detailPanel.hidden = true;
@@ -247,6 +259,11 @@ export class LobbyManager implements Disposable {
 
     if (this.state === "home") {
       window.requestAnimationFrame(() => this.hud.startMatchButton.focus());
+      return;
+    }
+
+    if (this.state === "settings") {
+      window.requestAnimationFrame(() => this.hud.settingsBackButton.focus());
       return;
     }
 
@@ -292,5 +309,19 @@ export class LobbyManager implements Disposable {
     this.hud.matchMapDescription.textContent = map
       ? map.description
       : "No competitive battlefield is currently available.";
+  }
+
+  private persistCompetitiveConfiguration(): void {
+    const selectedMapId = this.hud.matchMapSelect.value;
+    const botDifficultyId = this.hud.matchDifficultySelect.value;
+    if (
+      !isArenaMapId(selectedMapId)
+      || !isBotDifficultyId(botDifficultyId)
+      || !this.competitiveMaps.some((map) => map.id === selectedMapId)
+    ) {
+      return;
+    }
+
+    this.options.onCompetitiveConfigurationChanged({ selectedMapId, botDifficultyId });
   }
 }
