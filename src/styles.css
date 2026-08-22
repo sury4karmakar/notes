@@ -658,6 +658,122 @@ body {
   opacity: 0.28;
 }
 
+.lobby {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 78% 16%, rgb(55 145 203 / 17%), transparent 30%),
+    radial-gradient(circle at 18% 84%, rgb(42 101 153 / 16%), transparent 37%),
+    linear-gradient(135deg, rgb(3 9 15 / 90%), rgb(7 18 29 / 94%));
+  backdrop-filter: blur(8px);
+}
+
+.lobby[hidden] {
+  display: none;
+}
+
+.lobby-card {
+  width: min(580px, 100%);
+  padding: clamp(28px, 6vw, 52px);
+  border: 1px solid rgb(126 214 255 / 29%);
+  border-radius: 20px;
+  background:
+    linear-gradient(145deg, rgb(17 34 48 / 98%), rgb(5 13 22 / 98%));
+  box-shadow: 0 28px 100px rgb(0 0 0 / 60%);
+  text-align: center;
+}
+
+.lobby h1,
+.lobby h2 {
+  margin: 0;
+  color: #f1f9ff;
+  font-size: clamp(2rem, 6vw, 3.3rem);
+  line-height: 1.04;
+}
+
+.lobby h2 {
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+}
+
+.lobby-message {
+  max-width: 420px;
+  margin: 16px auto 28px;
+  color: #b7c8d6;
+  line-height: 1.65;
+}
+
+.lobby-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.lobby-action,
+.lobby-back-button {
+  min-height: 52px;
+  border: 1px solid rgb(135 192 225 / 30%);
+  border-radius: 10px;
+  color: #dceefa;
+  background: rgb(97 166 208 / 10%);
+  cursor: pointer;
+  font: 750 0.72rem/1 var(--font-display, sans-serif);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.lobby-action-primary {
+  grid-column: 1 / -1;
+  color: #06111a;
+  border-color: transparent;
+  background: #7ed6ff;
+}
+
+.lobby-action:hover,
+.lobby-back-button:hover {
+  border-color: rgb(126 214 255 / 75%);
+  color: #fff;
+}
+
+.lobby-action-primary:hover {
+  background: #a1e1ff;
+  color: #06111a;
+}
+
+.lobby-action:focus-visible,
+.lobby-back-button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.lobby-footnote {
+  margin: 20px 0 0;
+  color: #718899;
+  font-size: 0.68rem;
+  line-height: 1.5;
+}
+
+.lobby-back-button {
+  min-width: 172px;
+  padding: 13px 18px;
+}
+
+#game-shell:has(.lobby:not([hidden])) #weapon-hud,
+#game-shell:has(.lobby:not([hidden])) #audio-toggle,
+#game-shell:has(.lobby:not([hidden])) #exit-map-button,
+#game-shell:has(.lobby:not([hidden])) #training-navigation,
+#game-shell:has(.lobby:not([hidden])) #controls-hint,
+#game-shell:has(.lobby:not([hidden])) #match-overlay {
+  display: none;
+}
+
+#game-shell:has(.lobby:not([hidden])) #game-canvas {
+  pointer-events: none;
+}
+
 .match-overlay {
   position: absolute;
   inset: 0;

@@ -4,7 +4,6 @@ import { createScene, type SceneBuildResult } from "./createScene";
 import type { AudioHudElements } from "./audio/AudioSystem";
 import type { CombatHudElements } from "./combat/CombatSystem";
 import {
-  DEFAULT_MATCH_CONFIGURATION,
   type MatchConfiguration,
 } from "./config/gameConfig";
 import type {
@@ -44,18 +43,14 @@ export class GameApplication {
     options: GameApplicationOptions = {},
   ) {
     this.matchDurationMs = options.matchDurationMs;
-    this.matchConfiguration =
-      options.matchConfiguration ?? DEFAULT_MATCH_CONFIGURATION;
     this.onMatchStartRequested = options.onMatchStartRequested;
   }
 
   private readonly matchDurationMs: number | undefined;
-  private matchConfiguration: MatchConfiguration;
   private readonly onMatchStartRequested: MatchStartRequestHandler | undefined;
 
   public async start(): Promise<void> {
     if (this.engine) {
-      await this.loadMatch(this.matchConfiguration);
       return;
     }
 
@@ -70,7 +65,6 @@ export class GameApplication {
     );
 
     try {
-      await this.loadMatch(this.matchConfiguration);
       this.engine.runRenderLoop(() => this.runtime?.scene.render());
       this.isRenderLoopRunning = true;
       window.addEventListener("resize", this.handleResize);
@@ -118,7 +112,6 @@ export class GameApplication {
         gameScene.audioSettings,
         { applyGraphicsQuality: this.applyGraphicsQuality },
       );
-      this.matchConfiguration = matchConfiguration;
       if (startImmediately) {
         gameScene.match.startMatch();
       }

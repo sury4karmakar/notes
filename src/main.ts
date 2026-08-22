@@ -11,6 +11,7 @@ import {
 import type { MatchHudElements } from "./game/match/MatchManager";
 import type { WeaponHudElements } from "./game/weapon/WeaponSystem";
 import type { SettingsHudElements } from "./game/settings/SettingsManager";
+import { LobbyManager, type LobbyHudElements } from "./game/lobby/LobbyManager";
 
 type StatusState = "loading" | "ready" | "error";
 
@@ -94,6 +95,19 @@ const settingsHud: SettingsHudElements = {
   graphicsQuality: requireElement<HTMLSelectElement>("#graphics-quality"),
   graphicsQualityValue: requireElement<HTMLElement>("#graphics-quality-value"),
 };
+const lobbyHud: LobbyHudElements = {
+  root: requireElement<HTMLElement>("#lobby"),
+  homePanel: requireElement<HTMLElement>("#lobby-home"),
+  detailPanel: requireElement<HTMLElement>("#lobby-detail"),
+  detailEyebrow: requireElement<HTMLElement>("#lobby-detail-eyebrow"),
+  detailTitle: requireElement<HTMLElement>("#lobby-detail-title"),
+  detailMessage: requireElement<HTMLElement>("#lobby-detail-message"),
+  startMatchButton: requireElement<HTMLButtonElement>("#lobby-start-match"),
+  startTrainingButton: requireElement<HTMLButtonElement>("#lobby-start-training"),
+  settingsButton: requireElement<HTMLButtonElement>("#lobby-settings"),
+  controlsButton: requireElement<HTMLButtonElement>("#lobby-controls"),
+  backButton: requireElement<HTMLButtonElement>("#lobby-back"),
+};
 
 document.title = GAME_NAME;
 document.querySelectorAll<HTMLElement>("[data-game-name]").forEach((element) => {
@@ -107,6 +121,7 @@ document
   ?.setAttribute("content", `${GAME_NAME} - a lightweight browser FPS built with Babylon.js`);
 
 let application: GameApplication | null = null;
+let lobby: LobbyManager | null = null;
 let retryConfiguration: MatchConfiguration = DEFAULT_MATCH_CONFIGURATION;
 
 function getDevelopmentMatchDurationMs(): number | undefined {
@@ -161,6 +176,8 @@ async function launchGame(
 
   try {
     application?.dispose();
+    lobby?.dispose();
+    lobby = new LobbyManager(lobbyHud);
     application = new GameApplication(
       canvas,
       weaponHud,
@@ -175,11 +192,14 @@ async function launchGame(
       },
     );
     await application.start();
+    lobby.show();
     setStatus("ready", "Ready", "The game foundation is running.");
   } catch (error) {
     console.error(`Failed to start ${GAME_NAME}:`, error);
     application?.dispose();
     application = null;
+    lobby?.dispose();
+    lobby = null;
     setStatus(
       "error",
       "Unable to start the game",
@@ -231,6 +251,7 @@ window.addEventListener("unhandledrejection", (event) => {
 });
 
 window.addEventListener("beforeunload", () => {
+  lobby?.dispose();
   application?.dispose();
 });
 
