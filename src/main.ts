@@ -3,7 +3,6 @@ import { GameApplication } from "./game/GameApplication";
 import type { AudioHudElements } from "./game/audio/AudioSystem";
 import type { CombatHudElements } from "./game/combat/CombatSystem";
 import {
-  DEFAULT_COMPETITIVE_MATCH_CONFIGURATION,
   GAME_NAME,
   getArenaMapDefinition,
   type MatchConfiguration,
@@ -103,6 +102,7 @@ const lobbyHud: LobbyHudElements = {
   root: requireElement<HTMLElement>("#lobby"),
   homePanel: requireElement<HTMLElement>("#lobby-home"),
   matchSetupPanel: requireElement<HTMLElement>("#lobby-match-setup"),
+  settingsPanel: requireElement<HTMLElement>("#lobby-settings-panel"),
   detailPanel: requireElement<HTMLElement>("#lobby-detail"),
   detailEyebrow: requireElement<HTMLElement>("#lobby-detail-eyebrow"),
   detailTitle: requireElement<HTMLElement>("#lobby-detail-title"),
@@ -110,9 +110,9 @@ const lobbyHud: LobbyHudElements = {
   startMatchButton: requireElement<HTMLButtonElement>("#lobby-start-match"),
   startTrainingButton: requireElement<HTMLButtonElement>("#lobby-start-training"),
   settingsButton: requireElement<HTMLButtonElement>("#lobby-settings"),
-  controlsButton: requireElement<HTMLButtonElement>("#lobby-controls"),
   backButton: requireElement<HTMLButtonElement>("#lobby-back"),
   matchSetupBackButton: requireElement<HTMLButtonElement>("#lobby-match-setup-back"),
+  settingsBackButton: requireElement<HTMLButtonElement>("#lobby-settings-back"),
   matchMapSelect: requireElement<HTMLSelectElement>("#lobby-match-map-select"),
   matchMapDescription: requireElement<HTMLElement>("#lobby-match-map-description"),
   matchDifficultySelect: requireElement<HTMLSelectElement>("#lobby-match-difficulty-select"),
@@ -185,10 +185,6 @@ async function launchGame(): Promise<void> {
   try {
     application?.dispose();
     lobby?.dispose();
-    lobby = new LobbyManager(lobbyHud, {
-      initialCompetitiveConfiguration: DEFAULT_COMPETITIVE_MATCH_CONFIGURATION,
-      onActivityRequested: loadLobbyActivity,
-    });
     application = new GameApplication(
       canvas,
       weaponHud,
@@ -202,6 +198,13 @@ async function launchGame(): Promise<void> {
       },
     );
     await application.start();
+    lobby = new LobbyManager(lobbyHud, {
+      initialCompetitiveConfiguration: application.settings.competitiveConfiguration,
+      onCompetitiveConfigurationChanged: (configuration) => {
+        application?.settings.setCompetitiveConfiguration(configuration);
+      },
+      onActivityRequested: loadLobbyActivity,
+    });
     lobby.show();
     setStatus("ready", "Ready", "The game foundation is running.");
   } catch (error) {
