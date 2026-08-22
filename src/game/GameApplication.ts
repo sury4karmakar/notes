@@ -19,7 +19,6 @@ import {
 
 export interface GameApplicationOptions {
   readonly matchDurationMs?: number;
-  readonly matchConfiguration?: MatchConfiguration;
   readonly onMatchStartRequested?: MatchStartRequestHandler;
 }
 

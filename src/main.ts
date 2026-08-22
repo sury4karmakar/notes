@@ -3,7 +3,7 @@ import { GameApplication } from "./game/GameApplication";
 import type { AudioHudElements } from "./game/audio/AudioSystem";
 import type { CombatHudElements } from "./game/combat/CombatSystem";
 import {
-  DEFAULT_MATCH_CONFIGURATION,
+  DEFAULT_COMPETITIVE_MATCH_CONFIGURATION,
   GAME_NAME,
   getArenaMapDefinition,
   type MatchConfiguration,
@@ -11,7 +11,11 @@ import {
 import type { MatchHudElements } from "./game/match/MatchManager";
 import type { WeaponHudElements } from "./game/weapon/WeaponSystem";
 import type { SettingsHudElements } from "./game/settings/SettingsManager";
-import { LobbyManager, type LobbyHudElements } from "./game/lobby/LobbyManager";
+import {
+  LobbyManager,
+  type LobbyActivityRequest,
+  type LobbyHudElements,
+} from "./game/lobby/LobbyManager";
 
 type StatusState = "loading" | "ready" | "error";
 
@@ -98,6 +102,7 @@ const settingsHud: SettingsHudElements = {
 const lobbyHud: LobbyHudElements = {
   root: requireElement<HTMLElement>("#lobby"),
   homePanel: requireElement<HTMLElement>("#lobby-home"),
+  matchSetupPanel: requireElement<HTMLElement>("#lobby-match-setup"),
   detailPanel: requireElement<HTMLElement>("#lobby-detail"),
   detailEyebrow: requireElement<HTMLElement>("#lobby-detail-eyebrow"),
   detailTitle: requireElement<HTMLElement>("#lobby-detail-title"),
@@ -107,6 +112,12 @@ const lobbyHud: LobbyHudElements = {
   settingsButton: requireElement<HTMLButtonElement>("#lobby-settings"),
   controlsButton: requireElement<HTMLButtonElement>("#lobby-controls"),
   backButton: requireElement<HTMLButtonElement>("#lobby-back"),
+  matchSetupBackButton: requireElement<HTMLButtonElement>("#lobby-match-setup-back"),
+  matchMapSelect: requireElement<HTMLSelectElement>("#lobby-match-map-select"),
+  matchMapDescription: requireElement<HTMLElement>("#lobby-match-map-description"),
+  matchDifficultySelect: requireElement<HTMLSelectElement>("#lobby-match-difficulty-select"),
+  startSelectedMatchButton: requireElement<HTMLButtonElement>("#lobby-confirm-match"),
+  retryButton: requireElement<HTMLButtonElement>("#lobby-retry"),
 };
 
 document.title = GAME_NAME;
@@ -122,7 +133,6 @@ document
 
 let application: GameApplication | null = null;
 let lobby: LobbyManager | null = null;
-let retryConfiguration: MatchConfiguration = DEFAULT_MATCH_CONFIGURATION;
 
 function getDevelopmentMatchDurationMs(): number | undefined {
   if (!import.meta.env.DEV) {
@@ -169,15 +179,16 @@ function describeError(error: unknown): string {
   return "An unexpected error occurred.";
 }
 
-async function launchGame(
-  matchConfiguration: MatchConfiguration = retryConfiguration,
-): Promise<void> {
+async function launchGame(): Promise<void> {
   setStatus("loading", "Loading game", "Preparing the Babylon.js scene...");
 
   try {
     application?.dispose();
     lobby?.dispose();
-    lobby = new LobbyManager(lobbyHud);
+    lobby = new LobbyManager(lobbyHud, {
+      initialCompetitiveConfiguration: DEFAULT_COMPETITIVE_MATCH_CONFIGURATION,
+      onActivityRequested: loadLobbyActivity,
+    });
     application = new GameApplication(
       canvas,
       weaponHud,
@@ -187,7 +198,6 @@ async function launchGame(
       settingsHud,
       {
         matchDurationMs: getDevelopmentMatchDurationMs(),
-        matchConfiguration,
         onMatchStartRequested: loadSelectedMatch,
       },
     );
@@ -208,13 +218,20 @@ async function launchGame(
   }
 }
 
+async function loadLobbyActivity(request: LobbyActivityRequest): Promise<void> {
+  if (!application) {
+    throw new Error("The game is not ready to load an activity.");
+  }
+
+  await application.loadMatch(request.configuration, true);
+}
+
 async function loadSelectedMatch(configuration: MatchConfiguration): Promise<void> {
   if (!application) {
     throw new Error("The game is not ready to load a new match.");
   }
 
   const selectedMap = getArenaMapDefinition(configuration.selectedMapId);
-  retryConfiguration = configuration;
   setStatus(
     "loading",
     `Loading ${selectedMap.displayName}`,
@@ -235,7 +252,7 @@ async function loadSelectedMatch(configuration: MatchConfiguration): Promise<voi
 }
 
 retryButton.addEventListener("click", () => {
-  void launchGame(retryConfiguration);
+  void launchGame();
 });
 
 window.addEventListener("error", (event) => {

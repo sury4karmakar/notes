@@ -197,6 +197,18 @@ export const DEFAULT_MATCH_CONFIGURATION: Readonly<MatchConfiguration> = {
   botDifficultyId: DEFAULT_BOT_DIFFICULTY_ID,
 };
 
+/** Default selection for the Lobby's timed competitive-match setup. */
+export const DEFAULT_COMPETITIVE_MATCH_CONFIGURATION: Readonly<MatchConfiguration> = {
+  selectedMapId: "foundry",
+  botDifficultyId: DEFAULT_BOT_DIFFICULTY_ID,
+};
+
+/** Training always starts in the Training Ground hub without a match timer. */
+export const TRAINING_MATCH_CONFIGURATION: Readonly<MatchConfiguration> = {
+  selectedMapId: "training-ground",
+  botDifficultyId: DEFAULT_BOT_DIFFICULTY_ID,
+};
+
 export function isBotDifficultyId(value: string): value is BotDifficultyId {
   return value in BOT_DIFFICULTY_DEFINITIONS;
 }

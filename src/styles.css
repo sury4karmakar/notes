@@ -712,6 +712,67 @@ body {
   gap: 10px;
 }
 
+.lobby-match-setup {
+  display: grid;
+  gap: 17px;
+  text-align: left;
+}
+
+.lobby-match-setup h2 {
+  text-align: center;
+}
+
+.lobby-match-setup .lobby-message {
+  margin: -4px auto 2px;
+  text-align: center;
+}
+
+.lobby-field {
+  display: grid;
+  gap: 7px;
+  color: #aebfce;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lobby-field select {
+  width: 100%;
+  border: 1px solid rgb(126 214 255 / 38%);
+  border-radius: 8px;
+  padding: 11px 12px;
+  color: #edf8ff;
+  background: rgb(4 16 27 / 88%);
+  font: inherit;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.lobby-field select:focus-visible {
+  outline: 2px solid #7ed6ff;
+  outline-offset: 2px;
+}
+
+.lobby-field small {
+  color: #718697;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.45;
+  text-transform: none;
+}
+
+.lobby-panel-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.lobby-panel-actions .lobby-action-primary {
+  grid-column: auto;
+}
+
 .lobby-action,
 .lobby-back-button {
   min-height: 52px;
@@ -723,6 +784,11 @@ body {
   font: 750 0.72rem/1 var(--font-display, sans-serif);
   letter-spacing: 0.09em;
   text-transform: uppercase;
+}
+
+#lobby-retry {
+  min-width: 150px;
+  margin: 0 8px 0 0;
 }
 
 .lobby-action-primary {

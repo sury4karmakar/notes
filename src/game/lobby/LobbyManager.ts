@@ -1,4 +1,16 @@
 import type { Disposable } from "../core/contracts";
+import { getMapRegistryEntry } from "../arena/mapRegistry";
+import {
+  ARENA_MAPS,
+  DEFAULT_COMPETITIVE_MATCH_CONFIGURATION,
+  TRAINING_MATCH_CONFIGURATION,
+  getArenaMapDefinition,
+  isArenaMapAvailable,
+  isArenaMapId,
+  isBotDifficultyId,
+  type ArenaMapDefinition,
+  type MatchConfiguration,
+} from "../config/gameConfig";
 
 export type LobbyState =
   | "home"
@@ -11,6 +23,7 @@ export type LobbyState =
 export interface LobbyHudElements {
   readonly root: HTMLElement;
   readonly homePanel: HTMLElement;
+  readonly matchSetupPanel: HTMLElement;
   readonly detailPanel: HTMLElement;
   readonly detailEyebrow: HTMLElement;
   readonly detailTitle: HTMLElement;
@@ -20,6 +33,22 @@ export interface LobbyHudElements {
   readonly settingsButton: HTMLButtonElement;
   readonly controlsButton: HTMLButtonElement;
   readonly backButton: HTMLButtonElement;
+  readonly matchSetupBackButton: HTMLButtonElement;
+  readonly matchMapSelect: HTMLSelectElement;
+  readonly matchMapDescription: HTMLElement;
+  readonly matchDifficultySelect: HTMLSelectElement;
+  readonly startSelectedMatchButton: HTMLButtonElement;
+  readonly retryButton: HTMLButtonElement;
+}
+
+export interface LobbyActivityRequest {
+  readonly kind: "match" | "training";
+  readonly configuration: MatchConfiguration;
+}
+
+export interface LobbyManagerOptions {
+  readonly onActivityRequested: (request: LobbyActivityRequest) => Promise<void>;
+  readonly initialCompetitiveConfiguration?: MatchConfiguration;
 }
 
 interface LobbyPanelCopy {
@@ -64,13 +93,23 @@ const PANEL_COPY: Readonly<Record<Exclude<LobbyState, "home">, LobbyPanelCopy>> 
 export class LobbyManager implements Disposable {
   private state: LobbyState = "home";
   private lastHomeTrigger: HTMLElement | null = null;
+  private pendingActivity: LobbyActivityRequest | null = null;
+  private competitiveMaps: readonly ArenaMapDefinition[] = [];
 
-  public constructor(private readonly hud: LobbyHudElements) {
+  public constructor(
+    private readonly hud: LobbyHudElements,
+    private readonly options: LobbyManagerOptions,
+  ) {
     this.hud.startMatchButton.addEventListener("click", this.handleStartMatch);
     this.hud.startTrainingButton.addEventListener("click", this.handleStartTraining);
     this.hud.settingsButton.addEventListener("click", this.handleSettings);
     this.hud.controlsButton.addEventListener("click", this.handleControls);
     this.hud.backButton.addEventListener("click", this.handleBack);
+    this.hud.matchSetupBackButton.addEventListener("click", this.handleBack);
+    this.hud.matchMapSelect.addEventListener("change", this.handleMapChange);
+    this.hud.startSelectedMatchButton.addEventListener("click", this.handleConfirmMatch);
+    this.hud.retryButton.addEventListener("click", this.handleRetry);
+    this.populateCompetitiveMaps();
     this.render();
   }
 
@@ -80,6 +119,10 @@ export class LobbyManager implements Disposable {
     this.hud.settingsButton.removeEventListener("click", this.handleSettings);
     this.hud.controlsButton.removeEventListener("click", this.handleControls);
     this.hud.backButton.removeEventListener("click", this.handleBack);
+    this.hud.matchSetupBackButton.removeEventListener("click", this.handleBack);
+    this.hud.matchMapSelect.removeEventListener("change", this.handleMapChange);
+    this.hud.startSelectedMatchButton.removeEventListener("click", this.handleConfirmMatch);
+    this.hud.retryButton.removeEventListener("click", this.handleRetry);
   }
 
   public show(): void {
@@ -104,11 +147,10 @@ export class LobbyManager implements Disposable {
   };
 
   private readonly handleStartTraining = (): void => {
-    this.setState("loading", this.hud.startTrainingButton, {
-      eyebrow: "Training Ground",
-      title: "Training selection",
-      message: "Training Ground launch will be connected in Lobby Module 1, Section 2.",
-    });
+    void this.requestActivity({
+      kind: "training",
+      configuration: TRAINING_MATCH_CONFIGURATION,
+    }, this.hud.startTrainingButton);
   };
 
   private readonly handleSettings = (): void => {
@@ -125,6 +167,60 @@ export class LobbyManager implements Disposable {
     focusTarget?.focus();
   };
 
+  private readonly handleMapChange = (): void => {
+    this.updateMapDescription();
+  };
+
+  private readonly handleConfirmMatch = (): void => {
+    const selectedMapId = this.hud.matchMapSelect.value;
+    const difficultyId = this.hud.matchDifficultySelect.value;
+    if (
+      !isArenaMapId(selectedMapId)
+      || !isBotDifficultyId(difficultyId)
+      || !this.competitiveMaps.some((map) => map.id === selectedMapId)
+    ) {
+      this.showError({
+        title: "Match setup unavailable",
+        message: "Choose an available battlefield and bot difficulty, then try again.",
+      });
+      return;
+    }
+
+    void this.requestActivity({
+      kind: "match",
+      configuration: { selectedMapId, botDifficultyId: difficultyId },
+    }, this.hud.startMatchButton);
+  };
+
+  private readonly handleRetry = (): void => {
+    if (this.pendingActivity) void this.requestActivity(this.pendingActivity);
+  };
+
+  private async requestActivity(
+    request: LobbyActivityRequest,
+    trigger?: HTMLElement,
+  ): Promise<void> {
+    if (this.state === "loading") return;
+    this.pendingActivity = request;
+    this.setState("loading", trigger, {
+      eyebrow: request.kind === "match" ? "Competitive play" : "Training Ground",
+      title: request.kind === "match" ? "Loading match" : "Loading training",
+      message: `Loading ${getArenaMapDefinition(request.configuration.selectedMapId).displayName}. Please wait.`,
+    });
+
+    try {
+      await this.options.onActivityRequested(request);
+      this.hide();
+    } catch (error) {
+      this.showError({
+        title: "Unable to load activity",
+        message: error instanceof Error
+          ? error.message
+          : "The selected activity could not be loaded. Please try again.",
+      });
+    }
+  }
+
   private setState(
     state: LobbyState,
     trigger?: HTMLElement | null,
@@ -140,7 +236,14 @@ export class LobbyManager implements Disposable {
     this.hud.root.dataset.active = String(!this.hud.root.hidden);
     this.hud.root.setAttribute("aria-busy", String(this.state === "loading"));
     this.hud.homePanel.hidden = this.state !== "home";
+    this.hud.matchSetupPanel.hidden = this.state !== "match-setup";
     this.hud.detailPanel.hidden = this.state === "home";
+
+    if (this.state === "match-setup") {
+      this.hud.detailPanel.hidden = true;
+      window.requestAnimationFrame(() => this.hud.matchMapSelect.focus());
+      return;
+    }
 
     if (this.state === "home") {
       window.requestAnimationFrame(() => this.hud.startMatchButton.focus());
@@ -151,6 +254,43 @@ export class LobbyManager implements Disposable {
     this.hud.detailEyebrow.textContent = copy.eyebrow;
     this.hud.detailTitle.textContent = copy.title;
     this.hud.detailMessage.textContent = copy.message;
+    this.hud.retryButton.hidden = this.state !== "error" || !this.pendingActivity;
     window.requestAnimationFrame(() => this.hud.backButton.focus());
+  }
+
+  private populateCompetitiveMaps(): void {
+    this.competitiveMaps = ARENA_MAPS.filter((map) => {
+      const registryEntry = getMapRegistryEntry(map.id);
+      return map.hasMatchTimer && isArenaMapAvailable(map.id) && registryEntry.load !== undefined;
+    });
+    this.hud.matchMapSelect.replaceChildren();
+    for (const map of this.competitiveMaps) {
+      const option = document.createElement("option");
+      option.value = map.id;
+      option.textContent = map.displayName;
+      this.hud.matchMapSelect.append(option);
+    }
+
+    const initialConfiguration = this.options.initialCompetitiveConfiguration
+      ?? DEFAULT_COMPETITIVE_MATCH_CONFIGURATION;
+    const initialMapIsAvailable = this.competitiveMaps.some(
+      (map) => map.id === initialConfiguration.selectedMapId,
+    );
+    this.hud.matchMapSelect.value = initialMapIsAvailable
+      ? initialConfiguration.selectedMapId
+      : this.competitiveMaps[0]?.id ?? "";
+    this.hud.matchDifficultySelect.value = isBotDifficultyId(initialConfiguration.botDifficultyId)
+      ? initialConfiguration.botDifficultyId
+      : DEFAULT_COMPETITIVE_MATCH_CONFIGURATION.botDifficultyId;
+    this.hud.startSelectedMatchButton.disabled = this.competitiveMaps.length === 0;
+    this.updateMapDescription();
+  }
+
+  private updateMapDescription(): void {
+    const mapId = this.hud.matchMapSelect.value;
+    const map = isArenaMapId(mapId) ? getArenaMapDefinition(mapId) : null;
+    this.hud.matchMapDescription.textContent = map
+      ? map.description
+      : "No competitive battlefield is currently available.";
   }
 }

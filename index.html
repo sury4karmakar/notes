@@ -115,10 +115,34 @@
             <p class="lobby-footnote">No battlefield is loaded until you choose an activity.</p>
           </section>
 
+          <section id="lobby-match-setup" class="lobby-match-setup" aria-label="Competitive match setup" hidden>
+            <p class="eyebrow">Competitive play</p>
+            <h2>Prepare the match</h2>
+            <p class="lobby-message">Choose a timed battlefield and the difficulty for its local bot roster.</p>
+            <label class="lobby-field" for="lobby-match-map-select">
+              <span>Battlefield</span>
+              <select id="lobby-match-map-select" name="lobby-match-map"></select>
+              <small id="lobby-match-map-description">Loading battlefield details…</small>
+            </label>
+            <label class="lobby-field" for="lobby-match-difficulty-select">
+              <span>Bot difficulty</span>
+              <select id="lobby-match-difficulty-select" name="lobby-match-difficulty">
+                <option value="easy">Easy</option>
+                <option value="normal" selected>Normal</option>
+                <option value="hard">Hard</option>
+              </select>
+            </label>
+            <div class="lobby-panel-actions">
+              <button id="lobby-match-setup-back" class="lobby-back-button" type="button">Back to Lobby</button>
+              <button id="lobby-confirm-match" class="lobby-action lobby-action-primary" type="button">Start Match</button>
+            </div>
+          </section>
+
           <section id="lobby-detail" class="lobby-detail" aria-labelledby="lobby-detail-title" hidden>
             <p id="lobby-detail-eyebrow" class="eyebrow">Lobby</p>
             <h2 id="lobby-detail-title">Lobby panel</h2>
             <p id="lobby-detail-message" class="lobby-message"></p>
+            <button id="lobby-retry" class="lobby-action lobby-action-primary" type="button" hidden>Retry</button>
             <button id="lobby-back" class="lobby-back-button" type="button">Back to Lobby</button>
           </section>
         </div>
