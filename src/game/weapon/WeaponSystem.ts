@@ -76,6 +76,7 @@ export class WeaponSystem implements WeaponControlPort, TrainingWeaponControlPor
   private weaponKick = 0;
   private trainingInventoryEnabled = false;
   private trainingWeaponId: WeaponId | null = null;
+  private trainingDemoLoadoutEnabled = false;
   private hitMarkerTimeout: number | null = null;
   private muzzleFlashTimeout: number | null = null;
   private fireFeedbackTimeout: number | null = null;
@@ -152,6 +153,7 @@ export class WeaponSystem implements WeaponControlPort, TrainingWeaponControlPor
   public resetForMatch(): void {
     this.trainingInventoryEnabled = false;
     this.trainingWeaponId = null;
+    this.trainingDemoLoadoutEnabled = false;
     this.equippedWeaponId = DEFAULT_WEAPON_ID;
     this.isReloading = false;
     this.isTriggerHeld = false;
@@ -178,9 +180,35 @@ export class WeaponSystem implements WeaponControlPort, TrainingWeaponControlPor
     return this.trainingInventoryEnabled && this.trainingWeaponId !== null;
   }
 
+  /** Temporary Shooting Range demo setup: all slots available and no ammo limit. */
+  public setTrainingDemoLoadout(enabled: boolean): void {
+    this.trainingDemoLoadoutEnabled = enabled;
+    if (!enabled) return;
+
+    this.trainingInventoryEnabled = false;
+    this.trainingWeaponId = null;
+    this.equippedWeaponId = DEFAULT_WEAPON_ID;
+    this.cancelReload();
+    this.isTriggerHeld = false;
+    this.isAiming = false;
+    this.switchTargetId = null;
+    this.switchStartedAt = 0;
+    this.updateWeaponVisibility();
+    this.updateHud();
+    this.hideTrainingFeedback();
+  }
+
   /** Limits Training Ground to one station-selected weapon at a time. */
   public setTrainingInventoryEnabled(enabled: boolean): void {
-    if (enabled === this.trainingInventoryEnabled) return;
+    const wasDemoLoadoutEnabled = this.trainingDemoLoadoutEnabled;
+    if (!enabled) this.trainingDemoLoadoutEnabled = false;
+    if (enabled === this.trainingInventoryEnabled) {
+      if (wasDemoLoadoutEnabled) {
+        this.updateWeaponVisibility();
+        this.updateHud();
+      }
+      return;
+    }
 
     this.trainingInventoryEnabled = enabled;
     this.trainingWeaponId = null;
@@ -408,8 +436,11 @@ export class WeaponSystem implements WeaponControlPort, TrainingWeaponControlPor
       this.fireTrainingInteraction(now);
       return;
     }
-    if (this.ammo.ammoInMagazine === 0) { this.startReload(now); return; }
-    this.ammo.ammoInMagazine -= 1;
+    if (!this.trainingDemoLoadoutEnabled && this.ammo.ammoInMagazine === 0) {
+      this.startReload(now);
+      return;
+    }
+    if (!this.trainingDemoLoadoutEnabled) this.ammo.ammoInMagazine -= 1;
     this.nextShotAt = now + this.definition.fireIntervalMs;
     if (this.definition.fireMode === "semi-automatic") this.isTriggerHeld = false;
     this.updateHud();
@@ -624,7 +655,9 @@ export class WeaponSystem implements WeaponControlPort, TrainingWeaponControlPor
     this.hud.weaponName.textContent = definition.displayName;
     this.hud.weaponRole.textContent = definition.role;
     this.hud.weaponSlots.innerHTML = WEAPON_IDS.map((weaponId, index) => `<span class="weapon-slot${weaponId === this.equippedWeaponId ? " is-equipped" : ""}">${index + 1} ${WEAPON_DEFINITIONS[weaponId].displayName}</span>`).join("");
-    this.hud.ammoCount.textContent = `${this.ammo.ammoInMagazine} / ${this.ammo.reserveAmmo}`;
+    this.hud.ammoCount.textContent = this.trainingDemoLoadoutEnabled
+      ? "∞ / ∞"
+      : `${this.ammo.ammoInMagazine} / ${this.ammo.reserveAmmo}`;
     const switchName = this.switchTargetId
       ? WEAPON_DEFINITIONS[this.switchTargetId].displayName
       : null;

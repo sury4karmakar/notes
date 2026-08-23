@@ -14,6 +14,7 @@ export interface TrainingGroundSectionContext {
   readonly interactions: TrainingGroundInteractionController;
   registerCollisionMeshes(meshes: readonly AbstractMesh[]): Disposable;
   returnToHub(): void;
+  exitTraining(): void;
 }
 
 /**

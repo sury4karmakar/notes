@@ -467,7 +467,10 @@ export class TeamCombatSystem implements MatchCombatPort, BotControlPort {
   }
 
   private respawnPlayer(now: number): void {
-    const spawn = this.selectSafestSpawn(this.respawnPoints.player, "red");
+    const spawn = this.selectSafestSpawn(
+      this.getUnoccupiedTeamSpawns(this.respawnPoints.player, "blue", "player"),
+      "red",
+    );
     this.resetState(this.playerState, now);
     this.player.respawn(spawn);
     this.showMessage("RESPAWNED - SPAWN PROTECTED", now);
@@ -479,7 +482,10 @@ export class TeamCombatSystem implements MatchCombatPort, BotControlPort {
       : bot.spawnPoints;
     const spawn = initial
       ? bot.spawnPoints[bot.initialSpawnIndex]
-      : this.selectSafestSpawn(availableSpawns, bot.team === "blue" ? "red" : "blue");
+      : this.selectSafestSpawn(
+        this.getUnoccupiedTeamSpawns(availableSpawns, bot.team, bot.id),
+        bot.team === "blue" ? "red" : "blue",
+      );
     if (!spawn) return;
 
     this.resetState(bot.state, now);
@@ -687,6 +693,26 @@ export class TeamCombatSystem implements MatchCombatPort, BotControlPort {
         ? candidate
         : safest;
     }, first);
+  }
+
+  /**
+   * Prefer empty team spawns before evaluating enemy distance. This prevents
+   * several bots from repeatedly selecting and stacking in one safe corner.
+   */
+  private getUnoccupiedTeamSpawns(
+    candidates: readonly ArenaSpawnPoint[],
+    team: TeamId,
+    excludedCombatantId: CombatantId,
+  ): readonly ArenaSpawnPoint[] {
+    const occupiedPositions = this.getLivingCombatantIds()
+      .filter((id) => id !== excludedCombatantId && this.getTeam(id) === team)
+      .map((id) => this.getCombatantPosition(id));
+    const minimumSpawnClearance = 2.2;
+    const unoccupied = candidates.filter((spawn) => occupiedPositions.every(
+      (position) => Vector3.DistanceSquared(spawn.position, position)
+        >= minimumSpawnClearance * minimumSpawnClearance,
+    ));
+    return unoccupied.length > 0 ? unoccupied : candidates;
   }
 
   private updateBotProtectionVisual(bot: TeamBot, now: number): void {

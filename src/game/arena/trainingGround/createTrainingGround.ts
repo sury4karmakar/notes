@@ -9,7 +9,6 @@ import type { Scene } from "@babylonjs/core/scene.js";
 import { validateArenaBuildResult } from "../arenaTypes";
 import type { ArenaBuildResult, ArenaCoverPoint, ArenaSpawnPoint } from "../arenaTypes";
 import { createTrainingGroundEnvironment } from "./createTrainingGroundEnvironment";
-import { createTrainingGroundShowcase } from "./showcase/createShowcaseGallery";
 
 const WIDTH = 32;
 const DEPTH = 28;
@@ -36,7 +35,7 @@ function createCollidableBox(
   return mesh;
 }
 
-/** Builds the lightweight Entry and Showcase hub for Training Ground. */
+/** Builds the lightweight Training Ground shell used by the direct Shooting Range. */
 export function createTrainingGround(scene: Scene): ArenaBuildResult {
   scene.collisionsEnabled = true;
   const { shadowGenerator } = createTrainingGroundEnvironment(scene);
@@ -67,7 +66,8 @@ export function createTrainingGround(scene: Scene): ArenaBuildResult {
     shadowGenerator.addShadowCaster(wall);
   }
 
-  createTrainingGroundShowcase(scene, shadowGenerator);
+  // The showcase remains implemented in its own module but is intentionally
+  // not constructed while Training opens directly into Shooting Range.
 
   const playerSpawn: ArenaSpawnPoint = {
     id: "training-ground-entry-player",

@@ -426,8 +426,9 @@ export async function createFoundry(scene: Scene): Promise<ArenaBuildResult> {
     createFoundryBox(scene, shadowGenerator, collidableMeshes, cover);
   });
 
-  // L-shaped spawn bays prevent direct spawn-to-spawn fire and provide two
-  // safe exits instead of trapping a respawning combatant in a dead end.
+  // L-shaped spawn bays prevent direct spawn-to-spawn fire. Their short side
+  // leaves a wide northern/southern exit for the bot collision body and the
+  // explicit navigation route defined below.
   const spawnShields: readonly BoxSpec[] = [
     {
       name: "foundry-player-spawn-shield-front",
@@ -437,7 +438,7 @@ export async function createFoundry(scene: Scene): Promise<ArenaBuildResult> {
     },
     {
       name: "foundry-player-spawn-shield-side",
-      size: { width: 0.75, height: 2.8, depth: 5.5 },
+      size: { width: 0.75, height: 2.8, depth: 4 },
       position: new Vector3(-16, 1.4, -13.2),
       material: steelMaterial,
     },
@@ -449,7 +450,7 @@ export async function createFoundry(scene: Scene): Promise<ArenaBuildResult> {
     },
     {
       name: "foundry-bot-spawn-shield-side",
-      size: { width: 0.75, height: 2.8, depth: 5.5 },
+      size: { width: 0.75, height: 2.8, depth: 4 },
       position: new Vector3(16, 1.4, 13.2),
       material: steelMaterial,
     },
@@ -571,6 +572,26 @@ export async function createFoundry(scene: Scene): Promise<ArenaBuildResult> {
 
   const botNavigationPoints: readonly Vector3[] = [
     ...botPatrolPoints,
+    // Spawn-bay escape routes. Every bot spawn can reach a dedicated node
+    // inside the bay, through the widened exit, and into the side lane.
+    new Vector3(-20, 0, -16.2),
+    new Vector3(-16.8, 0, -16.2),
+    new Vector3(-14, 0, -16.2),
+    new Vector3(-14, 0, -13.5),
+    new Vector3(20, 0, 16.2),
+    new Vector3(16.8, 0, 16.2),
+    new Vector3(14, 0, 16.2),
+    new Vector3(14, 0, 13.5),
+    // Side-lane connectors prevent route planning from relying on long
+    // diagonals around tanks, pipe racks, and the central furnace.
+    new Vector3(-20, 0, 8),
+    new Vector3(-16, 0, 8),
+    new Vector3(-14, 0, 0),
+    new Vector3(-14, 0, -8),
+    new Vector3(20, 0, 8),
+    new Vector3(16, 0, 8),
+    new Vector3(14, 0, 0),
+    new Vector3(14, 0, -8),
     new Vector3(-21, 0, 0),
     new Vector3(-20, 0, 12),
     new Vector3(-14, 0, 13),

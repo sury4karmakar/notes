@@ -26,6 +26,7 @@ export class TrainingGroundSectionController {
     private readonly trainingRangeStatus: HTMLElement,
     private readonly registerCollisionMeshes: (meshes: readonly import("@babylonjs/core/Meshes/abstractMesh.js").AbstractMesh[]) => import("../../../core/contracts").Disposable,
     private readonly onHubReturned?: () => void,
+    private readonly onExitTraining?: () => void,
   ) {}
 
   public get activeSectionId(): TrainingGroundSectionId | null {
@@ -67,6 +68,7 @@ export class TrainingGroundSectionController {
       interactions: this.interactions,
       registerCollisionMeshes: this.registerCollisionMeshes,
       returnToHub: () => this.returnToHub(),
+      exitTraining: () => this.onExitTraining?.(),
     });
     if (section.id !== sectionId) {
       section.dispose();

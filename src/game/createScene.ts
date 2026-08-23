@@ -35,6 +35,8 @@ export interface SceneBuildResult {
   readonly audioSettings: AudioSettingsPort;
   readonly playerSettings: PlayerSettingsPort;
   readonly match: MatchControlPort;
+  /** Loads the currently exposed direct Training activity after match reset. */
+  readonly activateInitialTrainingSection?: () => Promise<void>;
   readonly shadowGenerator: ShadowGenerator;
   dispose(): void;
 }
@@ -170,6 +172,7 @@ export async function createScene(
           };
         },
         () => matchManager?.reportTrainingHubReturned(),
+        onReturnToLobby,
       )
       : null;
     matchManager = new MatchManager(
@@ -196,6 +199,9 @@ export async function createScene(
       audioSettings: audioSystem,
       playerSettings: playerController,
       match: matchManager,
+      activateInitialTrainingSection: trainingSections
+        ? () => trainingSections?.activate("shooting-range") ?? Promise.resolve()
+        : undefined,
       shadowGenerator: arena.shadowGenerator,
       dispose: () => {
         matchManager?.dispose();

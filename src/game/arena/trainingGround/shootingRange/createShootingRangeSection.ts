@@ -7,11 +7,9 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder.pure.js";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder.pure.js";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import type { Disposable } from "../../../core/contracts";
-import type { WeaponId } from "../../../config/gameConfig";
 import { TrainingRangeController } from "./TrainingRangeController";
 import { TrainingRangeHud } from "./TrainingRangeHud";
 import { TrainingRangeTargetController } from "./TrainingRangeTargetController";
-import { TRAINING_MODES, type TrainingModeId } from "./trainingModes";
 import type {
   TrainingGroundSection,
   TrainingGroundSectionContext,
@@ -22,6 +20,7 @@ const RANGE_WIDTH = 30;
 const RANGE_DEPTH = 68;
 const WALL_HEIGHT = 5;
 
+/* Demo-paused: restore these station definitions with the pickup block below.
 interface StationDefinition {
   readonly id: WeaponId;
   readonly label: string;
@@ -34,6 +33,7 @@ const WEAPON_STATIONS: readonly StationDefinition[] = [
   { id: "scattergun", label: "SCATTERGUN", position: new Vector3(0, 0, -25), color: new Color3(1, 0.52, 0.17) },
   { id: "marksman-rifle", label: "MARKSMAN RIFLE", position: new Vector3(9, 0, -25), color: new Color3(0.28, 0.84, 0.54) },
 ];
+*/
 
 function createMaterial(scene: TrainingGroundSectionContext["scene"], name: string, color: Color3): StandardMaterial {
   const material = new StandardMaterial(name, scene);
@@ -85,7 +85,8 @@ export function createTrainingGroundSection(
 ): TrainingGroundSection {
   const root = new TransformNode("training-ground-shooting-range-root", context.scene);
   root.position.z = RANGE_ORIGIN_Z;
-  context.weapon.setTrainingInventoryEnabled(true);
+  // Demo setup: the player immediately has every weapon and never needs ammo.
+  context.weapon.setTrainingDemoLoadout(true);
   const resources: Disposable[] = [];
   const rangeHud = new TrainingRangeHud(context.trainingRangeStatus);
   resources.push(rangeHud);
@@ -109,6 +110,30 @@ export function createTrainingGroundSection(
   createSign(context.scene, root, "shooting-range-medium", "MEDIUM", new Vector3(0, 2.4, 12), "#86d8ff");
   createSign(context.scene, root, "shooting-range-long", "LONG", new Vector3(0, 2.4, 27), "#86d8ff");
 
+  let rangeController: TrainingRangeController;
+  const targetController = new TrainingRangeTargetController(
+    context.scene,
+    root,
+    context.interactions,
+    () => rangeController.recordElimination(),
+  );
+  resources.push(targetController);
+  rangeController = new TrainingRangeController({
+    onModeStarted: (definition) => {
+      targetController.start(definition);
+      rangeHud.showActiveMode(definition, rangeController.eliminationCount);
+    },
+    onModeReset: () => {
+      targetController.reset();
+      rangeHud.reset();
+    },
+    onEliminationRecorded: (definition, count) => {
+      rangeHud.updateEliminations(definition, count);
+    },
+  });
+  resources.push(rangeController);
+
+  /* Demo-paused: the shoot-to-select mode panel is retained for post-demo use.
   const modePanel = new TransformNode("shooting-range-mode-panel", context.scene);
   modePanel.parent = root;
   modePanel.setEnabled(false);
@@ -184,7 +209,9 @@ export function createTrainingGroundSection(
       () => rangeController.start(definition.id),
     ));
   });
+  */
 
+  /* Demo-paused: restore this start control when manual range setup returns.
   const startColor = new Color3(0.16, 0.82, 0.47);
   const startMaterial = createMaterial(context.scene, "shooting-range-start-material", startColor);
   const startControl = CreateBox("shooting-range-start-control", { width: 4.4, height: 2.2, depth: 0.8 }, context.scene);
@@ -203,13 +230,17 @@ export function createTrainingGroundSection(
     startMaterial.emissiveColor = new Color3(0.14, 0.38, 0.24);
     rangeHud.showModeSelection();
   }));
+  */
 
   const resetRangeToIdle = (): void => {
     rangeController.reset();
-    modePanel.setEnabled(false);
-    startMaterial.emissiveColor = startColor.scale(0.12);
   };
 
+  // Demo setup: targets are already moving when the Shooting Range opens.
+  rangeController.start("medium");
+
+  /* Demo-paused: the in-world exit control is hidden because the HUD's
+   * top-right Exit Map button is the single exit route for the demo.
   const exitMaterial = createMaterial(context.scene, "shooting-range-exit-material", new Color3(0.92, 0.28, 0.2));
   const exitControl = CreateBox("shooting-range-exit-control", { width: 4.4, height: 2.2, depth: 0.8 }, context.scene);
   exitControl.parent = root;
@@ -219,9 +250,12 @@ export function createTrainingGroundSection(
   createSign(context.scene, root, "shooting-range-exit", "SHOOT: EXIT RANGE", new Vector3(5.2, 1.1, -19.05), "#ffe2dd");
   resources.push(context.interactions.registerShotTarget(exitControl, () => {
     resetRangeToIdle();
-    context.returnToHub();
+    context.exitTraining();
   }));
+  */
 
+  /* Demo-paused: weapon stations and the ammunition refill station are retained
+   * here for reactivation after the demo.
   for (const station of WEAPON_STATIONS) {
     const material = createMaterial(context.scene, `shooting-range-${station.id}-station-material`, station.color);
     const stationMesh = CreateBox(`shooting-range-${station.id}-station`, { width: 5.6, height: 1.4, depth: 2.3 }, context.scene);
@@ -250,6 +284,7 @@ export function createTrainingGroundSection(
       ? new Color3(0.75, 0.58, 0.1)
       : new Color3(0.3, 0.22, 0.05);
   }));
+  */
 
   context.player.respawn({
     id: "shooting-range-player-entry",

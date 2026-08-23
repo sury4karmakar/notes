@@ -32,6 +32,8 @@ export interface WeaponControlPort extends Enableable {
 /** Narrow inventory contract used only by Training Ground sections. */
 export interface TrainingWeaponControlPort {
   readonly hasTrainingWeapon: boolean;
+  /** Enables the temporary demo loadout: all weapons and unlimited ammunition. */
+  setTrainingDemoLoadout(enabled: boolean): void;
   setTrainingInventoryEnabled(enabled: boolean): void;
   equipTrainingWeapon(weaponId: WeaponId): void;
   refillTrainingWeapon(): TrainingAmmoRefillResult;

@@ -191,7 +191,9 @@ export class MatchManager {
     this.hud.loadingStatus.hidden = true;
     this.hud.exitMapButton.hidden = false;
     this.hud.exitMapButton.textContent = this.hasMatchTimer ? "Exit Map" : "Exit Training Ground";
-    this.hud.trainingNavigation.hidden = this.hasMatchTimer;
+    // Training currently enters Shooting Range directly; its hub and section
+    // navigation remain implemented but are not player-accessible.
+    this.hud.trainingNavigation.hidden = true;
     this.hud.returnToHubButton.hidden = true;
     this.hud.returnToLobbyButton.hidden = true;
     this.setTrainingNavigationState("ready");

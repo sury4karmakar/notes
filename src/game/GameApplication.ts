@@ -122,6 +122,9 @@ export class GameApplication {
       this.settingsManager?.applyCurrentGraphicsQuality();
       if (startImmediately) {
         gameScene.match.startMatch();
+        // Match start resets the player to the map spawn. Activate direct
+        // Training only afterwards so it can place the player in the range.
+        await gameScene.activateInitialTrainingSection?.();
       }
     } catch (error) {
       this.disposeSceneResources();
