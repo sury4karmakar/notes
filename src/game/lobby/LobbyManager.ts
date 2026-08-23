@@ -131,25 +131,7 @@ export class LobbyManager implements Disposable {
   }
 
   private readonly handleStartMatch = (): void => {
-    const selectedMapId = this.hud.matchMapSelect.value;
-    const botDifficultyId = this.hud.matchDifficultySelect.value;
-    if (
-      !isArenaMapId(selectedMapId)
-      || !isBotDifficultyId(botDifficultyId)
-      || !this.competitiveMaps.some((map) => map.id === selectedMapId)
-    ) {
-      this.showError({
-        title: "Match unavailable",
-        message: "The 3v3 battlefield is not currently available.",
-      });
-      return;
-    }
-
-    this.persistCompetitiveConfiguration();
-    void this.requestActivity({
-      kind: "match",
-      configuration: { selectedMapId, botDifficultyId },
-    }, this.hud.startMatchButton);
+    this.setState("match-setup", this.hud.startMatchButton);
   };
 
   private readonly handleStartTraining = (): void => {
