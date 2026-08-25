@@ -66,9 +66,6 @@ export function createTrainingGround(scene: Scene): ArenaBuildResult {
     shadowGenerator.addShadowCaster(wall);
   }
 
-  // The showcase remains implemented in its own module but is intentionally
-  // not constructed while Training opens directly into Shooting Range.
-
   const playerSpawn: ArenaSpawnPoint = {
     id: "training-ground-entry-player",
     position: new Vector3(0, 0, 0),

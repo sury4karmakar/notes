@@ -19,7 +19,7 @@ Controls are no longer a separate Lobby action or state. They are integrated int
 - [x] `src/game/lobby/LobbyManager.ts` provides a disposable controller and typed HUD contract.
 - [x] The Lobby appears after application startup without constructing an arena scene.
 - [x] The Babylon engine and render loop remain available while map creation is deferred.
-- [x] The active Lobby hides gameplay HUD, audio toggle, training navigation, exit controls, controls hint, and pointer interaction.
+- [x] The active Lobby hides gameplay HUD, audio toggle, exit controls, controls hint, and pointer interaction.
 - [x] Implemented Lobby states are `home`, `match-setup`, `settings`, `loading`, and `error`.
 - [x] Home, Settings, loading, and error views have explicit focus handling and Back/Retry actions where applicable.
 - [x] The Lobby uses the existing background video asset with a black scrim and responsive layout.
@@ -52,7 +52,7 @@ Controls are no longer a separate Lobby action or state. They are integrated int
 
 - [x] Exit Map and Exit Training Ground stop gameplay and dispose all map-bound runtime resources.
 - [x] Exiting an activity returns to the Lobby home screen instead of an in-map waiting screen.
-- [x] `MatchManager` owns loaded-activity timer, score, gameplay enablement, training navigation, and result state.
+- [x] `MatchManager` owns loaded-activity timer, score, gameplay enablement, and result state.
 - [x] Top-level map selection and activity launching were removed from the in-map match overlay.
 - [x] Match results provide Play Again and Return to Lobby actions.
 - [x] Play Again resets combat, weapon, score, timer, and gameplay state without rebuilding the scene.
@@ -84,7 +84,7 @@ Controls are no longer a separate Lobby action or state. They are integrated int
 - No Foundry or Training Ground arena is constructed at application startup.
 - Start 3v3 Match and Start Training are separate activity paths.
 - The active competitive setup is restored from valid persisted preferences.
-- Training Ground remains practice-only and retains its own section navigation.
+- Training Ground remains a direct Shooting Range practice activity.
 - Match score, timer, and activity state are never persisted.
 - Settings survive scene disposal and browser visits.
 - Exit always returns to Lobby.

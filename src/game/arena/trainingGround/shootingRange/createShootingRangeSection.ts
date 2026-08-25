@@ -6,19 +6,29 @@ import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh.js";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder.pure.js";
 import { CreatePlane } from "@babylonjs/core/Meshes/Builders/planeBuilder.pure.js";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
-import type { Disposable } from "../../../core/contracts";
+import type {
+  Disposable,
+  PlayerControlPort,
+  TrainingWeaponControlPort,
+} from "../../../core/contracts";
+import type { TrainingGroundInteractionController } from "../interactions/TrainingGroundInteractionController";
 import { TrainingRangeController } from "./TrainingRangeController";
 import { TrainingRangeHud } from "./TrainingRangeHud";
 import { TrainingRangeTargetController } from "./TrainingRangeTargetController";
-import type {
-  TrainingGroundSection,
-  TrainingGroundSectionContext,
-} from "../sections/trainingGroundSectionTypes";
 
 const RANGE_ORIGIN_Z = 56;
 const RANGE_WIDTH = 30;
 const RANGE_DEPTH = 68;
 const WALL_HEIGHT = 5;
+
+export interface ShootingRangeContext {
+  readonly scene: import("@babylonjs/core/scene.js").Scene;
+  readonly player: PlayerControlPort;
+  readonly weapon: TrainingWeaponControlPort;
+  readonly trainingRangeStatus: HTMLElement;
+  readonly interactions: TrainingGroundInteractionController;
+  registerCollisionMeshes(meshes: readonly AbstractMesh[]): Disposable;
+}
 
 /* Demo-paused: restore these station definitions with the pickup block below.
 interface StationDefinition {
@@ -35,7 +45,7 @@ const WEAPON_STATIONS: readonly StationDefinition[] = [
 ];
 */
 
-function createMaterial(scene: TrainingGroundSectionContext["scene"], name: string, color: Color3): StandardMaterial {
+function createMaterial(scene: ShootingRangeContext["scene"], name: string, color: Color3): StandardMaterial {
   const material = new StandardMaterial(name, scene);
   material.diffuseColor = color;
   material.emissiveColor = color.scale(0.12);
@@ -43,7 +53,7 @@ function createMaterial(scene: TrainingGroundSectionContext["scene"], name: stri
   return material;
 }
 
-function createSign(scene: TrainingGroundSectionContext["scene"], root: TransformNode, name: string, text: string, position: Vector3, color: string): void {
+function createSign(scene: ShootingRangeContext["scene"], root: TransformNode, name: string, text: string, position: Vector3, color: string): void {
   const texture = new DynamicTexture(`${name}-label-texture`, { width: 1024, height: 240 }, scene, false);
   texture.hasAlpha = true;
   const context = texture.getContext() as unknown as CanvasRenderingContext2D;
@@ -67,7 +77,7 @@ function createSign(scene: TrainingGroundSectionContext["scene"], root: Transfor
   sign.isPickable = false;
 }
 
-function createCollisionBox(context: TrainingGroundSectionContext, root: TransformNode, colliders: AbstractMesh[], name: string, size: { width: number; height: number; depth: number }, position: Vector3, material: StandardMaterial, walkable = false): void {
+function createCollisionBox(context: ShootingRangeContext, root: TransformNode, colliders: AbstractMesh[], name: string, size: { width: number; height: number; depth: number }, position: Vector3, material: StandardMaterial, walkable = false): void {
   const mesh = CreateBox(name, size, context.scene);
   mesh.parent = root;
   mesh.position.copyFrom(position);
@@ -79,10 +89,8 @@ function createCollisionBox(context: TrainingGroundSectionContext, root: Transfo
   colliders.push(mesh);
 }
 
-/** Builds the independently disposable Shooting Range practice section. */
-export function createTrainingGroundSection(
-  context: TrainingGroundSectionContext,
-): TrainingGroundSection {
+/** Builds the only Training Ground activity: the Shooting Range. */
+export function createShootingRange(context: ShootingRangeContext): Disposable {
   const root = new TransformNode("training-ground-shooting-range-root", context.scene);
   root.position.z = RANGE_ORIGIN_Z;
   // Demo setup: the player immediately has every weapon and never needs ammo.
@@ -293,8 +301,6 @@ export function createTrainingGroundSection(
   });
 
   return {
-    id: "shooting-range",
-    root,
     dispose: () => {
       resetRangeToIdle();
       resources.splice(0).reverse().forEach((resource) => resource.dispose());

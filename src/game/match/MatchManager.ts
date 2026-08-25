@@ -1,6 +1,5 @@
 import type { Observer } from "@babylonjs/core/Misc/observable.js";
 import type { Scene } from "@babylonjs/core/scene.js";
-import type { TrainingGroundSectionId } from "../arena/trainingGround/sections/trainingGroundSectionTypes";
 import {
   getArenaMapDefinition,
   getBotDifficultyDefinition,
@@ -22,11 +21,6 @@ const FIVE_MINUTES_MS = 5 * 60 * 1_000;
 export type MatchState = "waiting" | "playing" | "finished";
 type MatchResult = "player-win" | "bot-win" | "draw";
 
-export type TrainingSectionRequestHandler = (
-  sectionId: TrainingGroundSectionId,
-) => Promise<void> | void;
-
-export type TrainingHubRequestHandler = () => void;
 export type ReturnToLobbyHandler = () => void;
 
 export interface MatchHudElements {
@@ -47,11 +41,6 @@ export interface MatchHudElements {
   readonly map: HTMLElement;
   readonly loadingStatus: HTMLElement;
   readonly exitMapButton: HTMLButtonElement;
-  readonly trainingNavigation: HTMLElement;
-  readonly shootingRangeButton: HTMLButtonElement;
-  readonly movementTrainingButton: HTMLButtonElement;
-  readonly returnToHubButton: HTMLButtonElement;
-  readonly trainingNavigationStatus: HTMLElement;
   readonly trainingRangeStatus: HTMLElement;
   readonly scorePanel: HTMLElement;
   readonly botHealthCard: HTMLElement;
@@ -68,8 +57,6 @@ export class MatchManager {
   private displayedSecond = -1;
   private selectedDifficultyId: BotDifficultyId;
   private selectedMapId: ArenaMapId;
-  private isLoadingTrainingSection = false;
-  private isDisposed = false;
 
   public constructor(
     private readonly scene: Scene,
@@ -86,8 +73,6 @@ export class MatchManager {
     },
     private readonly botEnabled = true,
     private readonly hasMatchTimer = true,
-    private readonly onTrainingSectionRequested?: TrainingSectionRequestHandler,
-    private readonly onTrainingHubRequested?: TrainingHubRequestHandler,
     private readonly onReturnToLobby?: ReturnToLobbyHandler,
   ) {
     if (!Number.isFinite(matchDurationMs) || matchDurationMs <= 0) {
@@ -100,9 +85,6 @@ export class MatchManager {
     this.hud.actionButton.addEventListener("click", this.handleAction);
     this.hud.returnToLobbyButton.addEventListener("click", this.handleReturnToLobby);
     this.hud.exitMapButton.addEventListener("click", this.handleExitMap);
-    this.hud.shootingRangeButton.addEventListener("click", this.handleShootingRange);
-    this.hud.movementTrainingButton.addEventListener("click", this.handleMovementTraining);
-    this.hud.returnToHubButton.addEventListener("click", this.handleReturnToHub);
     this.updateObserver = scene.onAfterAnimationsObservable.add(() => {
       this.update();
     });
@@ -110,14 +92,10 @@ export class MatchManager {
   }
 
   public dispose(): void {
-    this.isDisposed = true;
     this.scene.onAfterAnimationsObservable.remove(this.updateObserver);
     this.hud.actionButton.removeEventListener("click", this.handleAction);
     this.hud.returnToLobbyButton.removeEventListener("click", this.handleReturnToLobby);
     this.hud.exitMapButton.removeEventListener("click", this.handleExitMap);
-    this.hud.shootingRangeButton.removeEventListener("click", this.handleShootingRange);
-    this.hud.movementTrainingButton.removeEventListener("click", this.handleMovementTraining);
-    this.hud.returnToHubButton.removeEventListener("click", this.handleReturnToHub);
   }
 
   public recordKill(killer: KillOwner): void {
@@ -136,16 +114,6 @@ export class MatchManager {
 
   public get state(): MatchState {
     return this.matchState;
-  }
-
-  /** Lets an in-world section exit synchronize the shared training navigation. */
-  public reportTrainingHubReturned(): void {
-    if (this.hasMatchTimer || this.matchState !== "playing") {
-      return;
-    }
-
-    this.hud.returnToHubButton.hidden = true;
-    this.setTrainingNavigationState("ready");
   }
 
   public startMatch(): void {
@@ -191,12 +159,7 @@ export class MatchManager {
     this.hud.loadingStatus.hidden = true;
     this.hud.exitMapButton.hidden = false;
     this.hud.exitMapButton.textContent = this.hasMatchTimer ? "Exit Map" : "Exit Training Ground";
-    // Training currently enters Shooting Range directly; its hub and section
-    // navigation remain implemented but are not player-accessible.
-    this.hud.trainingNavigation.hidden = true;
-    this.hud.returnToHubButton.hidden = true;
     this.hud.returnToLobbyButton.hidden = true;
-    this.setTrainingNavigationState("ready");
   }
 
   private readonly handleAction = (): void => {
@@ -221,27 +184,7 @@ export class MatchManager {
     this.onReturnToLobby?.();
   };
 
-  private readonly handleShootingRange = (): void => {
-    void this.requestTrainingSection("shooting-range");
-  };
-
-  private readonly handleMovementTraining = (): void => {
-    void this.requestTrainingSection("movement-training");
-  };
-
-  private readonly handleReturnToHub = (): void => {
-    if (this.hasMatchTimer || this.matchState !== "playing" || this.isLoadingTrainingSection) {
-      return;
-    }
-
-    this.onTrainingHubRequested?.();
-    this.reportTrainingHubReturned();
-  };
-
   private enterWaitingState(): void {
-    if (!this.hasMatchTimer) {
-      this.onTrainingHubRequested?.();
-    }
     this.matchState = "waiting";
     this.playerKills = 0;
     this.botKills = 0;
@@ -256,8 +199,6 @@ export class MatchManager {
     this.hud.timer.hidden = !this.hasMatchTimer;
     this.hud.exitMapButton.hidden = true;
     this.hud.exitMapButton.textContent = this.hasMatchTimer ? "Exit Map" : "Exit Training Ground";
-    this.hud.trainingNavigation.hidden = true;
-    this.hud.returnToHubButton.hidden = true;
     this.hud.returnToLobbyButton.hidden = true;
     this.hud.scorePanel.hidden = !this.botEnabled;
     // Team matches reveal only the player's own health; the opposing team's
@@ -280,7 +221,6 @@ export class MatchManager {
       : "Enter Training Ground";
     this.hud.actionButton.disabled = false;
     this.hud.loadingStatus.hidden = true;
-    this.isLoadingTrainingSection = false;
     delete this.hud.overlay.dataset.result;
     this.updateSelectionHud();
   }
@@ -380,66 +320,6 @@ export class MatchManager {
   private updateScoreHud(): void {
     this.hud.playerScore.textContent = String(this.playerKills);
     this.hud.botScore.textContent = String(this.botKills);
-  }
-
-  private async requestTrainingSection(sectionId: TrainingGroundSectionId): Promise<void> {
-    if (
-      this.hasMatchTimer ||
-      this.matchState !== "playing" ||
-      this.isLoadingTrainingSection
-    ) {
-      return;
-    }
-
-    this.isLoadingTrainingSection = true;
-    this.setTrainingNavigationState("loading", sectionId);
-
-    try {
-      if (!this.onTrainingSectionRequested) {
-        throw new Error(
-          "This training module is not available in the current build.",
-        );
-      }
-
-      await this.onTrainingSectionRequested(sectionId);
-      if (!this.isDisposed && this.matchState === "playing") {
-        this.hud.returnToHubButton.hidden = false;
-        this.setTrainingNavigationState("ready", sectionId);
-      }
-    } catch (error) {
-      if (!this.isDisposed) {
-        this.setTrainingNavigationState(
-          "error",
-          error instanceof Error ? error.message : "Unable to load this training module.",
-        );
-      }
-    } finally {
-      this.isLoadingTrainingSection = false;
-    }
-  }
-
-  private setTrainingNavigationState(
-    state: "ready" | "loading" | "error",
-    detail?: TrainingGroundSectionId | string,
-  ): void {
-    const isLoading = state === "loading";
-    this.hud.shootingRangeButton.disabled = isLoading;
-    this.hud.movementTrainingButton.disabled = isLoading;
-    this.hud.trainingNavigationStatus.dataset.state = state;
-
-    if (state === "ready") {
-      this.hud.trainingNavigationStatus.textContent =
-        "Choose Shooting Range for aim practice or Movement Training for mobility practice.";
-      return;
-    }
-
-    if (state === "loading") {
-      const label = detail === "movement-training" ? "Movement Training" : "Shooting Range";
-      this.hud.trainingNavigationStatus.textContent = `Loading ${label}…`;
-      return;
-    }
-
-    this.hud.trainingNavigationStatus.textContent = detail ?? "Unable to load this training module.";
   }
 
   private updateSelectionHud(): void {

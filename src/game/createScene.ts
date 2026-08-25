@@ -3,7 +3,6 @@ import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGener
 import { Scene } from "@babylonjs/core/scene.js";
 import { validateArenaBuildResult } from "./arena/arenaTypes";
 import { loadArenaBuilder } from "./arena/mapRegistry";
-import { TrainingGroundSectionController } from "./arena/trainingGround/sections/TrainingGroundSectionController";
 import { TrainingGroundInteractionController } from "./arena/trainingGround/interactions/TrainingGroundInteractionController";
 import { AudioSystem, type AudioHudElements } from "./audio/AudioSystem";
 import { BotAI } from "./bot/BotAI";
@@ -18,6 +17,7 @@ import {
 import type {
   AudioSettingsPort,
   BotControlPort,
+  Disposable,
   MatchCombatPort,
   MatchControlPort,
   PlayerSettingsPort,
@@ -69,8 +69,12 @@ export async function createScene(
   let weaponSystem: WeaponSystem | null = null;
   let botAI: BotAI | null = null;
   let teamCombat: TeamCombatSystem | null = null;
-  let trainingSections: TrainingGroundSectionController | null = null;
+  let shootingRange: Disposable | null = null;
   let trainingInteractions: TrainingGroundInteractionController | null = null;
+  const disposeShootingRange = (): void => {
+    shootingRange?.dispose();
+    shootingRange = null;
+  };
 
   try {
     const arena = await createArena(scene);
@@ -153,28 +157,6 @@ export async function createScene(
       audioSystem,
       (mesh) => trainingInteractions?.isShotTarget(mesh) ?? false,
     );
-    trainingSections = matchConfiguration.selectedMapId === "training-ground"
-      ? new TrainingGroundSectionController(
-        scene,
-        initializedPlayerController,
-        weaponSystem,
-        arena.spawnPoints.player,
-        trainingInteractions!,
-        matchHud.trainingRangeStatus,
-        (meshes) => {
-          const playerRegistration = initializedPlayerController.registerCollisionMeshes(meshes);
-          const weaponRegistration = weaponSystem?.registerCollisionMeshes(meshes);
-          return {
-            dispose: () => {
-              playerRegistration.dispose();
-              weaponRegistration?.dispose();
-            },
-          };
-        },
-        () => matchManager?.reportTrainingHubReturned(),
-        onReturnToLobby,
-      )
-      : null;
     matchManager = new MatchManager(
       scene,
       playerController,
@@ -187,25 +169,43 @@ export async function createScene(
       matchConfiguration,
       selectedMap.hasBot,
       selectedMap.hasMatchTimer,
-      trainingSections
-        ? (sectionId) => trainingSections?.activate(sectionId)
-        : undefined,
-      trainingSections ? () => trainingSections?.returnToHub() : undefined,
       onReturnToLobby,
     );
-
+    const initializedTrainingInteractions = trainingInteractions;
     const runtime: SceneBuildResult = {
       scene,
       audioSettings: audioSystem,
       playerSettings: playerController,
       match: matchManager,
-      activateInitialTrainingSection: trainingSections
-        ? () => trainingSections?.activate("shooting-range") ?? Promise.resolve()
+      activateInitialTrainingSection: initializedTrainingInteractions
+        ? async () => {
+          if (shootingRange) return;
+          const { createShootingRange } = await import(
+            "./arena/trainingGround/shootingRange/createShootingRangeSection"
+          );
+          shootingRange = createShootingRange({
+            scene,
+            player: initializedPlayerController,
+            weapon: weaponSystem!,
+            trainingRangeStatus: matchHud.trainingRangeStatus,
+            interactions: initializedTrainingInteractions,
+            registerCollisionMeshes: (meshes) => {
+              const playerRegistration = initializedPlayerController.registerCollisionMeshes(meshes);
+              const weaponRegistration = weaponSystem?.registerCollisionMeshes(meshes);
+              return {
+                dispose: () => {
+                  playerRegistration.dispose();
+                  weaponRegistration?.dispose();
+                },
+              };
+            },
+          });
+        }
         : undefined,
       shadowGenerator: arena.shadowGenerator,
       dispose: () => {
         matchManager?.dispose();
-        trainingSections?.dispose();
+        disposeShootingRange();
         trainingInteractions?.dispose();
         weaponSystem?.dispose();
         botAI?.dispose();
@@ -217,7 +217,6 @@ export async function createScene(
         weaponSystem = null;
         botAI = null;
         teamCombat = null;
-        trainingSections = null;
         trainingInteractions = null;
         combatSystem = null;
         playerController = null;
@@ -227,7 +226,7 @@ export async function createScene(
     return runtime;
   } catch (error) {
     matchManager?.dispose();
-    trainingSections?.dispose();
+    disposeShootingRange();
     trainingInteractions?.dispose();
     weaponSystem?.dispose();
     botAI?.dispose();
