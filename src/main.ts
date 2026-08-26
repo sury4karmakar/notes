@@ -12,6 +12,10 @@ import {
   type LobbyHudElements,
 } from "./game/lobby/LobbyManager";
 
+// Global CSS is loaded through this entry module. Reveal the semantic game
+// markup only after that import has been evaluated, avoiding an unstyled flash.
+document.documentElement.dataset.appReady = "true";
+
 type StatusState = "loading" | "ready" | "error";
 
 function requireElement<T extends Element>(selector: string): T {
